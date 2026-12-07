@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8" />
+<title>Titanic 3D Short — Glass HUD &amp; Kinetic Captions</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; overflow: hidden;
+    width: 1080px; height: 1920px;
+    background: #020812;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Helvetica Neue", Arial, sans-serif;
+    color: #f8fafc;
+  }
+  #bg {
+    position: absolute; inset: 0;
+    width: 1080px; height: 1920px;
+    object-fit: cover;
+    display: block;
+  }
+  /* Subtle top & bottom vignette so glass HUD & captions read crisply */
+  .vignette {
+    position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(
+      180deg,
+      rgba(2, 8, 18, 0.55) 0%,
+      rgba(2, 8, 18, 0.0) 20%,
+      rgba(2, 8, 18, 0.0) 74%,
+      rgba(2, 8, 18, 0.68) 100%
+    );
+  }
+  .top-hud {
+    position: absolute; top: 138px; left: 54px; right: 54px;
+    display: flex; flex-direction: column; gap: 14px;
+  }
+  .top-row {
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .badge {
+    background: rgba(4, 13, 22, 0.80);
+    border: 2px solid rgba(0, 249, 248, 0.45);
+    border-radius: 14px;
+    padding: 11px 22px;
+    font-size: 25px; font-weight: 800; letter-spacing: 0.06em;
+    color: #00f9f8;
+    text-transform: uppercase;
+    backdrop-filter: blur(12px);
+  }
+  .time-chip {
+    background: rgba(4, 13, 22, 0.78);
+    border: 1.5px solid rgba(148, 163, 184, 0.30);
+    border-radius: 12px;
+    padding: 10px 18px;
+    font-size: 22px; font-weight: 700; letter-spacing: 0.04em;
+    color: #cbd5e1;
+    font-variant-numeric: tabular-nums;
+  }
+  .meter {
+    display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px;
+    background: rgba(4, 13, 22, 0.78);
+    border: 1.5px solid rgba(143, 234, 234, 0.24);
+    border-radius: 18px;
+    padding: 12px 14px;
+    backdrop-filter: blur(12px);
+  }
+  .cell {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    padding: 9px 4px; border-radius: 12px;
+    background: rgba(10, 22, 36, 0.90);
+    border: 2px solid rgba(148, 163, 184, 0.22);
+  }
+  .cell .num { font-size: 28px; font-weight: 800; color: #94a3b8; line-height: 1.1; }
+  .cell .st { font-size: 16px; font-weight: 800; color: #64748b; letter-spacing: 0.04em; }
+  .cell.flood {
+    background: rgba(6, 95, 130, 0.52);
+    border-color: #00f9f8;
+  }
+  .cell.flood .num { color: #ecfeff; }
+  .cell.flood .st { color: #00f9f8; }
+  .cell.crit {
+    background: rgba(153, 27, 27, 0.62);
+    border-color: #ef4444;
+  }
+  .cell.crit .num { color: #fee2e2; }
+  .cell.crit .st { color: #fca5a5; }
+
+  .callout {
+    position: absolute; top: 372px; left: 50%;
+    transform: translateX(-50%);
+    background: rgba(4, 13, 22, 0.88);
+    border: 2.5px solid #f59e0b;
+    border-radius: 14px;
+    padding: 11px 24px;
+    font-size: 26px; font-weight: 800; letter-spacing: 0.04em;
+    color: #fde68a;
+    white-space: nowrap;
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+    opacity: 0;
+  }
+  .callout.danger {
+    border-color: #ef4444;
+    color: #fecaca;
+    background: rgba(48, 10, 14, 0.90);
+  }
+
+  /* Glass Kit kinetic word-by-word captions in Shorts safe zone */
+  .cap-wrap {
+    position: absolute;
+    bottom: 295px;
+    left: 64px; right: 64px;
+    display: flex; justify-content: center;
+  }
+  .cap-plate {
+    background: rgba(4, 13, 18, 0.82);
+    border: 2px solid rgba(143, 234, 234, 0.26);
+    border-radius: 24px;
+    padding: 20px 30px;
+    max-width: 940px;
+    text-align: center;
+    line-height: 1.32;
+    font-size: 52px;
+    font-weight: 700;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(14px);
+    opacity: 0;
+  }
+  .cap-word {
+    display: inline-block;
+    margin: 0 7px;
+    color: rgba(248, 250, 252, 0.34);
+  }
+  .cap-word.past { color: #f8fafc; }
+  .cap-word.active {
+    color: #00f9f8;
+    text-shadow: 0 0 18px rgba(0, 249, 248, 0.45);
+  }
+</style>
+</head>
+<body>
+<img id="bg" alt="" />
+<div class="vignette"></div>
+
+<div class="top-hud">
+  <div class="top-row">
+    <div class="badge">TİTANİK · 5 BÖLME KESİTİ</div>
+    <div class="time-chip" id="time-chip">14 NİSAN 1912</div>
+  </div>
+  <div class="meter">
+    <div class="cell" id="c1"><span class="num">1</span><span class="st">KURU</span></div>
+    <div class="cell" id="c2"><span class="num">2</span><span class="st">KURU</span></div>
+    <div class="cell" id="c3"><span class="num">3</span><span class="st">KURU</span></div>
+    <div class="cell" id="c4"><span class="num">4</span><span class="st">KURU</span></div>
+    <div class="cell" id="c5"><span class="num">5</span><span class="st">KURU</span></div>
+    <div class="cell" id="c6"><span class="num">6</span><span class="st">KURU</span></div>
+  </div>
+</div>
+
+<div class="callout" id="callout"></div>
+
+<div class="cap-wrap">
+  <div class="cap-plate" id="cap-plate"></div>
+</div>
+
+<script>
+const DIGIT_MAP = {
+  "dört": "4",
+  "beş": "5",
+  "Beşinci": "5.",
+  "beşinci": "5.",
+  "altıncı": "6.",
+  "iki": "2",
+  "kırk": "40",
+};
+
+function cleanWord(w) {
+  return DIGIT_MAP[w] ?? w;
+}
+
+function clamp01(x) { return Math.max(0, Math.min(1, x)); }
+
+let TIMING = null;
+let CHUNKS = [];
+
+function buildChunks(words) {
+  const chunks = [];
+  let cur = [];
+  for (let i = 0; i < words.length; i++) {
+    const w = { ...words[i], display: cleanWord(words[i].w) };
+    cur.push(w);
+    const endsSentence = /[.!?;,]$/.test(w.display);
+    const nextGap = (i + 1 < words.length) ? (words[i + 1].start - w.end) : 9.9;
+    if (cur.length >= 4 || (cur.length >= 2 && (endsSentence || nextGap > 0.16)) || i === words.length - 1) {
+      chunks.push({
+        start: cur[0].start,
+        end: cur[cur.length - 1].end + 0.14,
+        words: cur,
+      });
+      cur = [];
+    }
+  }
+  return chunks;
+}
+
+window.__initTiming = (timing) => {
+  TIMING = timing;
+  CHUNKS = buildChunks(timing.words);
+};
+
+window.__renderFrame = (frameNum, frameUrl) => new Promise((resolve, reject) => {
+  const img = document.getElementById("bg");
+  const done = () => {
+    const fps = TIMING.fps;
+    const t = (frameNum - 1) / fps;
+    const beats = Object.fromEntries(TIMING.beats.map((b) => [b.id, [b.start, b.end]]));
+    const [t1s] = beats.b1_hook;
+    const [t2s] = beats.b2_four_safe;
+    const [t3s, t3e] = beats.b3_edeck_flaw;
+    const [t4s, t4e] = beats.b4_spillover;
+    const [t5s, t5e] = beats.b5_sinking;
+
+    // Exact same fill equations as build_titanic.py
+    const l1 = clamp01((t - (t1s + 1.0)) / 3.8);
+    const l2 = clamp01((t - (t2s - 0.5)) / 3.6);
+    const l3 = clamp01((t - (t2s + 1.4)) / 3.6);
+    const l4 = clamp01((t - (t2s + 3.2)) / 3.8);
+    const l5 = clamp01((t - (t3s + 2.2)) / Math.max(2.5, (t4s + 1.2) - (t3s + 2.2)));
+    const l6 = clamp01((t - (t4s + 1.4)) / Math.max(3.5, (t5e - (t4s + 1.4))));
+    const levels = [l1, l2, l3, l4, l5, l6];
+
+    for (let i = 0; i < 6; i++) {
+      const el = document.getElementById(`c${i + 1}`);
+      const st = el.querySelector(".st");
+      const lv = levels[i];
+      el.classList.remove("flood", "crit");
+      if (i >= 4 && lv > 0.08) {
+        el.classList.add("crit");
+        st.textContent = lv >= 0.94 ? "TAŞTI" : `%${Math.round(lv * 100)}`;
+      } else if (lv > 0.04) {
+        el.classList.add("flood");
+        st.textContent = lv >= 0.94 ? "DOLU" : `%${Math.round(lv * 100)}`;
+      } else {
+        st.textContent = "KURU";
+      }
+    }
+
+    // Callout badge synced to beats 3 & 4
+    const callout = document.getElementById("callout");
+    const chip = document.getElementById("time-chip");
+    if (t >= t3s && t <= t3e) {
+      callout.textContent = "E GÜVERTESİ SINIRI · ÜSTÜ AÇIK";
+      callout.className = "callout";
+      callout.style.opacity = "1";
+      chip.textContent = "TASARIM KUSURU";
+    } else if (t >= t4s && t <= t4e + 0.5) {
+      callout.textContent = "5. BÖLME TAŞIYOR → 6. BÖLME";
+      callout.className = "callout danger";
+      callout.style.opacity = "1";
+      chip.textContent = "KRİTİK TAŞMA";
+    } else if (t >= t5s) {
+      callout.style.opacity = "0";
+      chip.textContent = "2 SAAT 40 DK";
+    } else {
+      callout.style.opacity = "0";
+      chip.textContent = "14 NİSAN 1912";
+    }
+
+    // Kinetic GlassCaptions
+    const plate = document.getElementById("cap-plate");
+    const ch = CHUNKS.find((c) => t >= c.start - 0.03 && t <= c.end);
+    if (ch) {
+      plate.innerHTML = ch.words.map((w) => {
+        let cls = "cap-word";
+        if (t >= w.start && t <= w.end + 0.04) cls += " active";
+        else if (t > w.end + 0.04) cls += " past";
+        return `<span class="${cls}">${w.display}</span>`;
+      }).join("");
+      plate.style.opacity = "1";
+    } else {
+      plate.style.opacity = "0";
+    }
+    requestAnimationFrame(() => resolve(true));
+  };
+  img.onload = done;
+  img.onerror = reject;
+  img.src = frameUrl;
+});
+</script>
+</body>
+</html>

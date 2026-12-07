@@ -1,0 +1,12 @@
+# Generated outputs
+*.mp4
+*.wav
+!*/sfx/*.wav
+*.blend
+*.blend1
+short-timing.json
+stills/
+final-stills/
+frames/
+.DS_Store
+__pycache__/

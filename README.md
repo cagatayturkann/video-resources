@@ -1,0 +1,24 @@
+# Video kaynakları
+
+[YouTube @cagatayturkann](https://www.youtube.com/@cagatayturkann) videolarında "açıklamada ücretsiz" dediğim her şey burada:
+prompt'lar, çalışan dosyalar ve kurulum notları. Her video kendi klasöründe.
+
+| Video | Ne var | Klasör |
+|---|---|---|
+| Google Antigravity ile Ücretsiz 3B Short Yap: 4 Dosya | 4 katmanlı prompt şablonu, Blender + ses + birleştirme dosyaları | [`antigravity-3d-short`](antigravity-3d-short/) |
+
+## Nasıl kullanılır
+
+1. Videonun klasörünü aç; `README.md` neyin ne yaptığını ve hangi sırayla çalıştırılacağını anlatır.
+2. Prompt'lar `PROMPT.md`'de: olduğu gibi kopyala, yalnız konuyu değiştir.
+3. Bir şey çalışmazsa ya da farklı sonuç alırsan videonun altına yaz.
+
+## English
+
+Free prompts and working files from my YouTube videos, one folder per video. The notes are in Turkish; the code and comments
+are in English.
+
+## Lisans
+
+Kod MIT lisanslı ([`LICENSE`](LICENSE)). Her klasördeki ses ve görsel dosyaların kendi lisansı yanındaki `.licence.json`
+dosyasında yazar.
