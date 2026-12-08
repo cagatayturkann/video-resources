@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>unprompted · 5 site önce / sonra</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #040d12; color: #f3f3f1; font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; padding: 40px 20px 64px; }
+  h1 { font-size: 30px; margin: 0 0 8px; }
+  p.lead { color: rgba(243,243,241,.65); margin: 0 0 32px; max-width: 760px; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-bottom: 34px; }
+  .pair h2 { grid-column: 1 / -1; font-size: 18px; margin: 0; color: #8feaea; }
+  figure { margin: 0; background: #0b1116; border: 1px solid rgba(255,255,255,.12); border-radius: 14px; overflow: hidden; }
+  figure iframe { width: 1280px; height: 800px; border: 0; transform: scale(var(--s)); transform-origin: 0 0; pointer-events: none; }
+  .frame { position: relative; overflow: hidden; aspect-ratio: 16 / 10; }
+  figcaption { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; font-size: 14px; }
+  figcaption b { font-size: 18px; }
+  .hot { color: #ff8a3d; }
+  a { color: #00f9f8; }
+  @media (max-width: 760px) { .pair { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>unprompted · 5 site önce / sonra</h1>
+  <p class="lead">
+    Claude Code'un skill'siz yaptığı 5 açılış sayfası (solda) ve aynı sayfaların
+    <a href="https://github.com/mocasus/unprompted">unprompted</a> <code>after</code> modu + <code>instrument</code> stiliyle
+    düzeltilmiş hâli (sağda). Puanlar unprompted'ın kendi 100 üzerinden denetimi. Hangisi daha güzel, sen karar ver.
+    Nasıl yapıldığı: <a href="https://github.com/cagatayturkann/video-resources/tree/main/unprompted-before-after">README</a>.
+  </p>
+  <div id="pairs"></div>
+</main>
+<script>
+  const scores = [[48, 100], [40, 96], [64, 92], [64, 100], [60, 92]];
+  const root = document.getElementById("pairs");
+  scores.forEach(([b, a], i) => {
+    const n = i + 1;
+    const sec = document.createElement("section");
+    sec.className = "pair";
+    sec.innerHTML = `<h2>Site ${n}</h2>` +
+      [["before", "Önce (skill'siz)", b], ["after", "Sonra (unprompted)", a]].map(([dir, label, s]) =>
+        `<figure><div class="frame"><iframe loading="lazy" src="${dir}/site-${n}.html" title="${label} ${n}"></iframe></div>` +
+        `<figcaption><a href="${dir}/site-${n}.html" target="_blank" rel="noopener">${label} ↗</a>` +
+        `<b${s === 100 ? ' class="hot"' : ""}>${s}/100</b></figcaption></figure>`).join("");
+    root.appendChild(sec);
+  });
+  const fit = () => document.querySelectorAll(".frame").forEach((f) =>
+    f.querySelector("iframe").style.setProperty("--s", f.clientWidth / 1280));
+  addEventListener("resize", fit);
+  fit();
+</script>
+</body>
+</html>

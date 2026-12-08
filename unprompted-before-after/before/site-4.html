@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PulseTrack — Invoices and cash flow for small teams</title>
+<meta name="description" content="PulseTrack helps small teams send invoices, chase late payments, and see their cash flow weeks ahead. Join the waitlist.">
+<meta property="og:title" content="PulseTrack — Know your cash before it moves">
+<meta property="og:description" content="Invoice tracking and cash flow forecasting for small teams.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f766e'/%3E%3Cpath d='M5 17h5l3-8 5 15 3-7h6' fill='none' stroke='white' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+:root{
+  --ink:#0b1f1d; --muted:#516663; --bg:#f7faf9; --card:#fff; --line:#dde8e5;
+  --brand:#0f766e; --brand-dark:#0b5a54; --mint:#5eead4; --soft:#e6f5f2;
+  --warn:#92520b; --warn-bg:#fdf0dc; --bad:#b42318; --bad-bg:#fdeceb;
+  --radius:16px; --shadow:0 1px 2px rgba(11,31,29,.05),0 12px 32px -12px rgba(11,31,29,.14);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);line-height:1.6;-webkit-font-smoothing:antialiased}
+a{color:var(--brand)}
+.wrap{width:min(1120px,100% - 40px);margin-inline:auto}
+h1,h2,h3{line-height:1.15;letter-spacing:-.025em}
+h2{font-size:clamp(1.8rem,3.6vw,2.6rem)}
+section{padding:88px 0;scroll-margin-top:64px}
+.head{text-align:center;max-width:640px;margin:0 auto 48px}
+.head p{color:var(--muted);margin-top:12px;font-size:1.08rem}
+.eyebrow{display:block;color:var(--brand);font-weight:700;font-size:.8rem;letter-spacing:.1em;text-transform:uppercase;margin-bottom:10px}
+.skip{position:absolute;left:-999px}
+.skip:focus{left:12px;top:12px;z-index:20;background:#fff;padding:8px 14px;border-radius:8px}
+:focus-visible{outline:3px solid #14b8a6;outline-offset:2px}
+
+.btn{display:inline-block;border:1px solid transparent;border-radius:10px;padding:12px 22px;font:600 .95rem/1.3 inherit;font-family:inherit;text-decoration:none;cursor:pointer;transition:background .15s,transform .15s}
+.btn:hover{transform:translateY(-1px)}
+.btn-primary{background:var(--brand);color:#fff}
+.btn-primary:hover{background:var(--brand-dark)}
+.btn-ghost{border-color:var(--line);color:var(--ink);background:#fff}
+
+header{position:sticky;top:0;z-index:10;background:rgba(247,250,249,.88);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+nav{display:flex;align-items:center;justify-content:space-between;height:64px;gap:16px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.15rem;color:inherit;text-decoration:none}
+.logo svg{width:30px;height:30px}
+.links{display:flex;gap:28px;align-items:center}
+.links a:not(.btn){color:var(--muted);text-decoration:none;font-size:.94rem;font-weight:500}
+.links a:not(.btn):hover{color:var(--ink)}
+.links .btn{padding:8px 16px}
+
+.hero{padding:80px 0 64px;background:radial-gradient(900px 480px at 85% 0%,#ccfbf1 0%,transparent 65%),radial-gradient(700px 400px at 0% 30%,#e0f2fe 0%,transparent 60%)}
+.hero-grid{display:grid;grid-template-columns:1fr 1.05fr;gap:56px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:99px;padding:5px 14px;font-size:.84rem;font-weight:600}
+.pill i{width:8px;height:8px;border-radius:50%;background:#14b8a6;box-shadow:0 0 0 4px #ccfbf1}
+h1{font-size:clamp(2.4rem,5.2vw,3.9rem);margin:20px 0}
+h1 em{font-style:normal;color:var(--brand)}
+.lead{font-size:1.15rem;color:var(--muted);max-width:500px}
+.actions{display:flex;flex-wrap:wrap;gap:12px;margin:30px 0 16px}
+.fine{font-size:.86rem;color:var(--muted)}
+
+.dash{background:var(--card);border:1px solid var(--line);border-radius:20px;box-shadow:0 30px 70px -30px rgba(11,31,29,.35);padding:22px}
+.dash-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.label{font-size:.8rem;color:var(--muted)}
+.big{font-size:2rem;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:.75rem;font-weight:700;padding:3px 10px;border-radius:99px;background:var(--soft);color:var(--brand-dark);white-space:nowrap}
+.tag.warn{background:var(--warn-bg);color:var(--warn)}
+.tag.bad{background:var(--bad-bg);color:var(--bad)}
+.chart{width:100%;height:auto;margin:12px 0 4px;display:block}
+.axis{display:flex;justify-content:space-between;font-size:.72rem;color:var(--muted)}
+.rows{list-style:none;margin-top:16px;border-top:1px solid var(--line)}
+.rows li{display:grid;grid-template-columns:1fr auto 92px;gap:14px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line);font-size:.9rem}
+.rows li:last-child{border:0;padding-bottom:0}
+.rows b{font-variant-numeric:tabular-nums}
+.rows .tag{justify-self:end}
+
+.stats{padding:0 0 24px}
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);background:var(--ink);color:#fff;border-radius:var(--radius);padding:34px 12px;text-align:center}
+.stats-grid div{padding:0 16px;border-left:1px solid #23403d}
+.stats-grid div:first-child{border:0}
+.stats-grid strong{display:block;font-size:2.2rem;color:var(--mint);letter-spacing:-.03em}
+.stats-grid span{font-size:.9rem;color:#bcd3cf}
+.note{text-align:center;font-size:.78rem;color:var(--muted);margin-top:10px}
+
+.features{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:28px;box-shadow:var(--shadow)}
+.icon{width:44px;height:44px;border-radius:12px;background:var(--soft);color:var(--brand);display:grid;place-items:center;margin-bottom:18px}
+.icon svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.card h3{font-size:1.12rem;margin-bottom:8px}
+.card p{color:var(--muted);font-size:.95rem}
+
+#pricing{background:#fff;border-block:1px solid var(--line)}
+.toggle{display:flex;justify-content:center;gap:10px;align-items:center;margin:-20px 0 32px;font-weight:600;font-size:.93rem;cursor:pointer}
+.toggle input{width:18px;height:18px;accent-color:var(--brand)}
+.plans{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;align-items:stretch}
+.plan{display:flex;flex-direction:column;box-shadow:none}
+.plan.hot{border:2px solid var(--brand);box-shadow:var(--shadow)}
+.plan-name{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.price{font-size:2.8rem;font-weight:800;letter-spacing:-.04em;margin:14px 0 0}
+.price small{font-size:.95rem;font-weight:500;color:var(--muted);letter-spacing:0}
+.billing{font-size:.82rem;color:var(--muted);margin-bottom:18px;min-height:1.4em}
+.plan ul{list-style:none;margin:18px 0 26px;flex:1}
+.plan li{padding:5px 0 5px 26px;position:relative;font-size:.93rem}
+.plan li::before{content:"✓";position:absolute;left:0;color:var(--brand);font-weight:800}
+.plan .btn{text-align:center}
+
+.compare-title{text-align:center;margin:72px 0 24px;font-size:1.5rem}
+.table-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius)}
+table{width:100%;min-width:620px;border-collapse:collapse;font-size:.94rem}
+th,td{padding:14px 18px;text-align:center;border-bottom:1px solid var(--line)}
+tbody tr:last-child>*{border-bottom:0}
+th[scope=row]{text-align:left;font-weight:500}
+thead th{background:var(--bg);font-size:.88rem}
+thead th:first-child{text-align:left}
+.us{background:var(--soft)!important;font-weight:700;color:var(--brand-dark)}
+td.no{color:#7b8f8c}
+
+.faq{max-width:720px;margin:0 auto}
+details{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 20px;margin-bottom:12px}
+summary{font-weight:600;cursor:pointer}
+details p{color:var(--muted);margin-top:10px;font-size:.95rem}
+
+.waitlist{background:linear-gradient(135deg,#0b1f1d,#0f5f58);color:#fff;border-radius:24px;padding:56px 32px;text-align:center}
+.waitlist p{color:#c4ddd9;max-width:520px;margin:14px auto 0}
+form{max-width:560px;margin:30px auto 0;display:grid;grid-template-columns:1fr 1fr;gap:12px;text-align:left}
+.field label{display:block;font-size:.83rem;font-weight:600;margin-bottom:5px}
+.field input,.field select{width:100%;height:48px;border-radius:10px;border:2px solid transparent;padding:0 14px;font:inherit;font-size:1rem;background:#fff;color:var(--ink)}
+.field input[aria-invalid=true]{border-color:#f87171}
+.full{grid-column:1/-1}
+form .btn{background:var(--mint);color:var(--ink);height:50px}
+form .btn:disabled{opacity:.6;cursor:wait}
+.msg{grid-column:1/-1;text-align:center;font-size:.92rem;min-height:1.5em;font-weight:600}
+.msg.error{color:#fecaca}
+.msg.ok{color:var(--mint)}
+
+footer{padding:56px 0 32px;font-size:.92rem}
+.foot{display:grid;grid-template-columns:2fr 1fr 1fr;gap:32px}
+.foot p{color:var(--muted);max-width:300px;margin-top:12px}
+.foot h2{font-size:.78rem;text-transform:uppercase;letter-spacing:.1em;margin-bottom:12px}
+.foot ul{list-style:none}
+.foot li{margin-bottom:8px}
+.foot li a{color:var(--muted);text-decoration:none}
+.foot li a:hover{color:var(--ink)}
+.legal{border-top:1px solid var(--line);margin-top:40px;padding-top:20px;color:var(--muted);font-size:.84rem}
+
+@media (max-width:900px){
+  .hero-grid,.plans{grid-template-columns:1fr}
+  .plans{max-width:440px;margin-inline:auto}
+  .features{grid-template-columns:repeat(2,1fr)}
+  .links a:not(.btn){display:none}
+}
+@media (max-width:620px){
+  section{padding:64px 0}
+  .stats{padding:0 0 12px}
+  .features,form{grid-template-columns:1fr}
+  .stats-grid{grid-template-columns:repeat(2,1fr);row-gap:26px}
+  .stats-grid div:nth-child(3){border:0}
+  .foot{grid-template-columns:1fr 1fr}
+  .foot>:first-child{grid-column:1/-1}
+  .rows li{grid-template-columns:1fr auto;gap:4px 12px}
+  .rows .tag{grid-column:1/-1;justify-self:start}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *{transition:none!important}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header>
+  <nav class="wrap" aria-label="Main">
+    <a class="logo" href="#main">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M5 17h5l3-8 5 15 3-7h6" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      PulseTrack
+    </a>
+    <div class="links">
+      <a href="#features">Features</a>
+      <a href="#pricing">Pricing</a>
+      <a href="#faq">FAQ</a>
+      <a class="btn btn-primary" href="#waitlist">Join waitlist</a>
+    </div>
+  </nav>
+</header>
+
+<main id="main">
+
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <span class="pill"><i></i> Early access opening soon</span>
+      <h1>Know your cash <em>before</em> it moves.</h1>
+      <p class="lead">PulseTrack puts every invoice, due date, and upcoming bill in one live view, so your small team can chase what’s late and plan what’s next.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="#waitlist">Get early access</a>
+        <a class="btn btn-ghost" href="#features">See how it works</a>
+      </div>
+      <p class="fine">Free plan available · No credit card to join</p>
+    </div>
+
+    <figure class="dash" aria-label="Example PulseTrack dashboard with sample data">
+      <div class="dash-top">
+        <div>
+          <div class="label">Projected balance · next 8 weeks</div>
+          <div class="big">$84,320</div>
+        </div>
+        <span class="tag">▲ 12.4% vs. today</span>
+      </div>
+      <svg class="chart" viewBox="0 0 440 130" role="img" aria-label="Cash balance trending upward: solid line for actuals, dashed line for forecast">
+        <defs><linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14b8a6" stop-opacity=".28"/><stop offset="1" stop-color="#14b8a6" stop-opacity="0"/></linearGradient></defs>
+        <path d="M0 30H440M0 70H440M0 110H440" stroke="#e8efed" fill="none"/>
+        <path d="M4 98 55 86 106 92 157 68 208 74 259 52V130H4Z" fill="url(#fill)"/>
+        <path d="M4 98 55 86 106 92 157 68 208 74 259 52" fill="none" stroke="#0f766e" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+        <path d="M259 52 310 60 361 38 436 22" fill="none" stroke="#0f766e" stroke-width="3" stroke-dasharray="6 7" stroke-linejoin="round" stroke-linecap="round"/>
+        <circle cx="259" cy="52" r="5" fill="#fff" stroke="#0f766e" stroke-width="3"/>
+      </svg>
+      <div class="axis"><span>Actual</span><span>Today</span><span>Forecast</span></div>
+      <ul class="rows">
+        <li><span>Northwind Studio · #1042</span><b>$6,200</b><span class="tag">Paid</span></li>
+        <li><span>Harbor &amp; Co · #1043</span><b>$3,850</b><span class="tag warn">Due in 3d</span></li>
+        <li><span>Fernway Labs · #1039</span><b>$1,475</b><span class="tag bad">9d late</span></li>
+      </ul>
+    </figure>
+  </div>
+</section>
+
+<div class="stats">
+  <div class="wrap">
+    <div class="stats-grid">
+      <div><strong>9 days</strong><span>faster payment, on average</span></div>
+      <div><strong>5 hrs</strong><span>of admin saved each week</span></div>
+      <div><strong>8 weeks</strong><span>of cash flow forecast</span></div>
+      <div><strong>10 min</strong><span>typical setup time</span></div>
+    </div>
+    <p class="note">Figures are illustrative targets for this product preview, not measured customer results.</p>
+  </div>
+</div>
+
+<section id="features">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">Features</span>
+      <h2>Less chasing. Fewer surprises.</h2>
+      <p>Everything a small team needs to stay on top of money in and money out, without becoming accountants.</p>
+    </div>
+    <div class="features">
+      <article class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/></svg></div>
+        <h3>Live invoice tracking</h3>
+        <p>See what’s drafted, sent, viewed, paid, or overdue at a glance. Sort by client, amount, or age.</p>
+      </article>
+      <article class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg></div>
+        <h3>Polite automatic reminders</h3>
+        <p>Schedule friendly follow-ups before and after due dates. They stop the moment an invoice is paid.</p>
+      </article>
+      <article class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M7 15l4-5 4 3 5-7"/></svg></div>
+        <h3>Cash flow forecasting</h3>
+        <p>Project your balance weeks ahead from open invoices, recurring bills, and how clients actually pay.</p>
+      </article>
+      <article class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 2 20h20zM12 10v4M12 17h.01"/></svg></div>
+        <h3>Low-balance alerts</h3>
+        <p>Set a floor and get a heads-up while there’s still time to move a bill or follow up with a client.</p>
+      </article>
+      <article class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5"/></svg></div>
+        <h3>Bank &amp; accounting sync</h3>
+        <p>Connect your bank and bookkeeping tools to match payments automatically, or import a CSV.</p>
+      </article>
+      <article class="card">
+        <div class="icon"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 3a4 4 0 0 1 0 8M18 14a7 7 0 0 1 4 7"/></svg></div>
+        <h3>Built for teams</h3>
+        <p>Assign follow-ups, leave notes on invoices, and give your accountant read-only access.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<section id="pricing">
+  <div class="wrap">
+    <div class="head">
+      <span class="eyebrow">Pricing</span>
+      <h2>Simple pricing that grows with you</h2>
+      <p>Flat monthly price per team. No per-invoice fees.</p>
+    </div>
+    <label class="toggle"><input type="checkbox" id="annual"> Bill annually (2 months free)</label>
+    <div class="plans">
+      <article class="card plan">
+        <h3>Starter</h3>
+        <p>For freelancers getting organized.</p>
+        <div class="price">$0<small> /month</small></div>
+        <div class="billing">Free forever</div>
+        <ul><li>1 user</li><li>10 invoices per month</li><li>2-week forecast</li><li>CSV import</li></ul>
+        <a class="btn btn-ghost" href="#waitlist" data-plan="starter">Join for Starter</a>
+      </article>
+      <article class="card plan hot">
+        <div class="plan-name"><h3>Team</h3><span class="tag">Most popular</span></div>
+        <p>For small teams that bill regularly.</p>
+        <div class="price"><span data-monthly="$24" data-annual="$20">$24</span><small> /month</small></div>
+        <div class="billing" data-monthly="Billed monthly" data-annual="$240 billed yearly">Billed monthly</div>
+        <ul><li>Up to 5 users</li><li>Unlimited invoices</li><li>8-week forecast</li><li>Automatic reminders</li><li>Bank &amp; accounting sync</li></ul>
+        <a class="btn btn-primary" href="#waitlist" data-plan="team">Join for Team</a>
+      </article>
+      <article class="card plan">
+        <h3>Business</h3>
+        <p>For growing companies with more moving parts.</p>
+        <div class="price"><span data-monthly="$59" data-annual="$49">$59</span><small> /month</small></div>
+        <div class="billing" data-monthly="Billed monthly" data-annual="$588 billed yearly">Billed monthly</div>
+        <ul><li>Up to 20 users</li><li>Everything in Team</li><li>6-month forecast &amp; scenarios</li><li>Roles and approvals</li><li>Priority support</li></ul>
+        <a class="btn btn-ghost" href="#waitlist" data-plan="business">Join for Business</a>
+      </article>
+    </div>
+
+    <h3 class="compare-title" id="compare">How PulseTrack compares</h3>
+    <div class="table-scroll" tabindex="0" role="region" aria-labelledby="compare">
+      <table>
+        <thead>
+          <tr><th scope="col">Capability</th><th scope="col" class="us">PulseTrack</th><th scope="col">Spreadsheets</th><th scope="col">Typical accounting suite</th></tr>
+        </thead>
+        <tbody>
+          <tr><th scope="row">Setup time</th><td class="us">Minutes</td><td>Hours</td><td>Days</td></tr>
+          <tr><th scope="row">Live invoice status</th><td class="us">✓ Built in</td><td class="no">Manual</td><td>✓ Usually</td></tr>
+          <tr><th scope="row">Automatic reminders</th><td class="us">✓ Team plan and up</td><td class="no">— No</td><td>Varies</td></tr>
+          <tr><th scope="row">Forward cash forecast</th><td class="us">✓ All plans</td><td class="no">Build it yourself</td><td>Often an add-on</td></tr>
+          <tr><th scope="row">Full bookkeeping &amp; tax</th><td class="us">Syncs with yours</td><td class="no">— No</td><td>✓ Yes</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap faq">
+    <div class="head"><span class="eyebrow">FAQ</span><h2>Good questions</h2></div>
+    <details><summary>Does PulseTrack replace my accounting software?</summary><p>No. PulseTrack focuses on invoices and cash flow, and is designed to work alongside your bookkeeping tool.</p></details>
+    <details><summary>Do I need to connect my bank?</summary><p>No. You can start with a CSV import and connect a bank later if you want automatic payment matching.</p></details>
+    <details><summary>What happens after I join the waitlist?</summary><p>We’ll email you when early access opens for your team size. Joining doesn’t commit you to a paid plan.</p></details>
+  </div>
+</section>
+
+<section id="waitlist">
+  <div class="wrap">
+    <div class="waitlist">
+      <h2>Be first to feel the pulse</h2>
+      <p>Join the waitlist for early access. We’ll only email you about PulseTrack.</p>
+      <form id="signup" novalidate>
+        <div class="field">
+          <label for="name">First name</label>
+          <input id="name" name="name" autocomplete="given-name" required>
+        </div>
+        <div class="field">
+          <label for="email">Work email</label>
+          <input id="email" name="email" type="email" autocomplete="email" required>
+        </div>
+        <div class="field">
+          <label for="size">Team size</label>
+          <select id="size" name="size"><option>Just me</option><option selected>2–5</option><option>6–20</option><option>21+</option></select>
+        </div>
+        <div class="field">
+          <label for="plan">Interested in</label>
+          <select id="plan" name="plan"><option value="starter">Starter</option><option value="team" selected>Team</option><option value="business">Business</option></select>
+        </div>
+        <button class="btn full" type="submit">Join the waitlist</button>
+        <div class="msg" id="msg" role="status" aria-live="polite"></div>
+      </form>
+      <noscript><p>Please enable JavaScript to join the waitlist.</p></noscript>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <div>
+        <a class="logo" href="#main">PulseTrack</a>
+        <p>Invoice tracking and cash flow clarity for small teams.</p>
+      </div>
+      <nav aria-label="Product">
+        <h2>Product</h2>
+        <ul><li><a href="#features">Features</a></li><li><a href="#pricing">Pricing</a></li><li><a href="#compare">Compare</a></li></ul>
+      </nav>
+      <nav aria-label="Resources">
+        <h2>Get started</h2>
+        <ul><li><a href="#faq">FAQ</a></li><li><a href="#waitlist">Waitlist</a></li></ul>
+      </nav>
+    </div>
+    <div class="legal">© 2026 PulseTrack. A fictional product; all names and data shown are samples.</div>
+  </div>
+</footer>
+
+<script>
+(function () {
+  // Set this to your form backend URL (accepts a POST of form data).
+  // While empty, the form runs in demo mode and nothing is sent or stored.
+  var ENDPOINT = "";
+
+  var annual = document.getElementById("annual");
+  function updatePrices() {
+    var key = annual.checked ? "data-annual" : "data-monthly";
+    document.querySelectorAll("[data-monthly]").forEach(function (el) {
+      el.textContent = el.getAttribute(key);
+    });
+  }
+  annual.addEventListener("change", updatePrices);
+  updatePrices(); // browsers may restore the checkbox state on reload
+
+  document.querySelectorAll("[data-plan]").forEach(function (link) {
+    link.addEventListener("click", function () {
+      document.getElementById("plan").value = link.getAttribute("data-plan");
+    });
+  });
+
+  var form = document.getElementById("signup");
+  var msg = document.getElementById("msg");
+  var button = form.querySelector("button");
+
+  function say(text, type) {
+    msg.textContent = text;
+    msg.className = "msg " + (type || "");
+  }
+
+  form.addEventListener("input", function (e) {
+    e.target.removeAttribute("aria-invalid");
+  });
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var name = form.elements.namedItem("name");
+    var email = form.elements.namedItem("email");
+    var badName = !name.value.trim();
+    var badEmail = !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.value.trim());
+    name.setAttribute("aria-invalid", badName);
+    email.setAttribute("aria-invalid", badEmail);
+    if (badName || badEmail) {
+      say(badName ? "Please enter your first name." : "Please enter a valid email address.", "error");
+      (badName ? name : email).focus();
+      return;
+    }
+
+    if (!ENDPOINT) {
+      say("Demo mode: your details look good, but nothing was sent.", "ok");
+      return;
+    }
+
+    button.disabled = true;
+    say("Sending…");
+    fetch(ENDPOINT, { method: "POST", body: new FormData(form), headers: { Accept: "application/json" } })
+      .then(function (res) {
+        if (!res.ok) throw new Error(res.status);
+        form.reset();
+        say("You’re on the list! We’ll be in touch.", "ok");
+      })
+      .catch(function () {
+        say("Something went wrong. Please try again.", "error");
+      })
+      .then(function () { button.disabled = false; });
+  });
+})();
+</script>
+</body>
+</html>
