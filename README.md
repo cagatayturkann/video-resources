@@ -5,7 +5,7 @@ prompt'lar, çalışan dosyalar ve kurulum notları. Her video kendi klasöründ
 
 | Video | Ne var | Klasör |
 |---|---|---|
-| Google Antigravity ile Ücretsiz 3B Short Yap: 4 Dosya | 4 katmanlı prompt şablonu, Blender + ses + birleştirme dosyaları | [`antigravity-3d-short`](antigravity-3d-short/) |
+| Google Antigravity ile Ücretsiz 3B Short Yap: 4 Dosya | 4 katmanlı prompt şablonu (TR + [EN](antigravity-3d-short/PROMPT.en.md)), Blender + ses + birleştirme dosyaları | [`antigravity-3d-short`](antigravity-3d-short/) |
 | Repo Shorts #26 · unprompted | 5 sitenin önce / sonra hâli, prompt'lar ve komutlar ([yan yana bak](https://cagatayturkann.github.io/video-resources/unprompted-before-after/)) | [`unprompted-before-after`](unprompted-before-after/) |
 
 ## Nasıl kullanılır

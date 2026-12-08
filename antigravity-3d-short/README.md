@@ -5,6 +5,12 @@ Videodaki 31 saniyelik dikey 3B Short'u baştan sona üreten dosyalar. Blender'�
 - **Video:** YouTube [@cagatayturkann](https://www.youtube.com/@cagatayturkann) (bağlantı yayından sonra buraya eklenecek)
 - **Prompt şablonu:** [`PROMPT.md`](PROMPT.md)
 
+> **English:** the prompt template is in [`PROMPT.en.md`](PROMPT.en.md). Video: [@cagatay.builds](https://www.youtube.com/@cagatay.builds).
+> Setup (all free): Blender 4.2+ (we used 5.2.3 LTS), Python 3.10+ with `pip install edge-tts`, FFmpeg, Node.js 22+ and Google Chrome (`CHROME_PATH` if it is elsewhere).
+> Run the 5 commands under "Çalıştırma" in order inside this folder: voice + timings, 5 check stills, full render (~16 min on an M4), sound mix, final MP4 (`titanic-3d-short-final.mp4`, 1080×1920, 31 s).
+> The sample voiceover is Turkish. For English, set `VOICE = "en-US-AndrewNeural"` (or any Edge TTS voice) and rewrite the 5 `text` lines in `gen_vo.py`.
+> Note: Google Antigravity's free plan has a daily and a weekly model quota; Blender, Edge TTS, FFmpeg and the sound effects are free for good.
+
 ## İçindekiler
 
 | Dosya | Ne yapar |
