@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vitrinfy – Turn your Instagram shop into a real website</title>
+<meta name="description" content="Vitrinfy turns your Instagram shop into a fast, real website with its own checkout. Join the waitlist.">
+<style>
+  :root {
+    --bg: #0c0c0e;
+    --surface: #151518;
+    --surface-2: #1c1c21;
+    --line: #2a2a31;
+    --text: #f3f1ec;
+    --muted: #a0a0a8;
+    --accent: #ff7a59;
+    --accent-ink: #1a0b06;
+    --danger: #ff8a8a;
+    --ok: #7ee0a3;
+    --radius: 14px;
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.5;
+    overflow-x: hidden;
+  }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+
+  /* Nav */
+  .nav { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; }
+  .logo { font-weight: 700; font-size: 1.15rem; letter-spacing: -0.01em; display: flex; align-items: center; gap: 8px; }
+  .logo-mark { width: 22px; height: 22px; border-radius: 6px; background: var(--accent); position: relative; }
+  .logo-mark::after { content: ""; position: absolute; inset: 6px 5px 5px; border: 2px solid var(--accent-ink); border-top: 0; border-radius: 0 0 4px 4px; }
+  .nav-note { color: var(--muted); font-size: .875rem; }
+
+  /* Hero */
+  .hero { display: grid; gap: 48px; padding: 32px 0 72px; align-items: center; }
+  .eyebrow { display: inline-block; font-size: .8rem; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; margin-bottom: 20px; }
+  h1 { font-size: clamp(2.1rem, 8vw, 3.9rem); line-height: 1.05; letter-spacing: -0.03em; margin: 0 0 18px; font-weight: 750; }
+  h1 em { font-style: normal; color: var(--accent); }
+  .sub { font-size: clamp(1rem, 3.5vw, 1.2rem); color: var(--muted); max-width: 52ch; margin: 0 0 28px; }
+
+  /* Form */
+  .waitlist { max-width: 480px; }
+  .field { display: flex; flex-direction: column; gap: 10px; }
+  .field input {
+    width: 100%; min-height: 50px; padding: 0 16px; font: inherit; font-size: 1rem;
+    color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  }
+  .field input::placeholder { color: #6d6d76; }
+  .field input:focus-visible, .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .field input[aria-invalid="true"] { border-color: var(--danger); }
+  .btn {
+    min-height: 50px; padding: 0 22px; font: inherit; font-weight: 650; font-size: 1rem; cursor: pointer;
+    color: var(--accent-ink); background: var(--accent); border: 0; border-radius: var(--radius);
+  }
+  .btn:hover { filter: brightness(1.08); }
+  .btn:active { transform: translateY(1px); }
+  .error { min-height: 1.4em; margin: 8px 2px 0; font-size: .875rem; color: var(--danger); }
+  .fine { margin: 6px 2px 0; font-size: .8rem; color: #7b7b84; }
+  .success {
+    display: none; align-items: flex-start; gap: 12px; padding: 16px 18px; max-width: 480px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+  }
+  .success.show { display: flex; }
+  .success svg { flex: none; margin-top: 2px; }
+  .success strong { display: block; margin-bottom: 2px; }
+  .success span { color: var(--muted); font-size: .92rem; overflow-wrap: anywhere; }
+
+  /* Phone mockup */
+  .phone-stage { display: flex; justify-content: center; }
+  .phone {
+    width: 280px; height: 570px; flex: none; padding: 10px; border-radius: 44px;
+    background: #26262c; border: 1px solid #3a3a42;
+    box-shadow: 0 30px 60px -20px rgba(0,0,0,.7);
+    position: relative;
+  }
+  .screen { width: 100%; height: 100%; border-radius: 35px; background: #fbf8f3; color: #1b1b1f; overflow: hidden; position: relative; display: flex; flex-direction: column; }
+  .notch { position: absolute; top: 8px; left: 50%; width: 76px; height: 20px; margin-left: -38px; background: #0c0c0e; border-radius: 12px; z-index: 2; }
+  .status { display: flex; justify-content: space-between; padding: 12px 22px 0; font-size: 11px; font-weight: 600; }
+  .status i { display: inline-block; width: 16px; height: 8px; border: 1.5px solid #1b1b1f; border-radius: 3px; vertical-align: middle; }
+  .url { margin: 10px 14px 0; padding: 5px 10px; font-size: 10px; text-align: center; color: #6b6b72; background: #eee9e0; border-radius: 999px; }
+  .shop-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; }
+  .avatar { width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg, #ff9a7a, #e9573a); flex: none; }
+  .shop-name { font-weight: 700; font-size: 14px; line-height: 1.2; }
+  .shop-meta { font-size: 10.5px; color: #77777e; }
+  .chips { display: flex; gap: 6px; padding: 0 16px 10px; font-size: 10px; }
+  .chips span { padding: 4px 10px; border-radius: 999px; background: #eee9e0; }
+  .chips span:first-child { background: #1b1b1f; color: #fff; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 14px; }
+  .item { min-width: 0; }
+  .thumb { aspect-ratio: 1 / 1.1; border-radius: 12px; position: relative; overflow: hidden; }
+  .item b { display: block; margin-top: 6px; font-size: 11.5px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .item small { font-size: 11px; color: #77777e; }
+  /* product art, CSS only */
+  .t1 { background: #f2d7c4; }
+  .t1::before { content: ""; position: absolute; left: 50%; bottom: 14%; width: 46%; height: 52%; margin-left: -23%; background: #c8573a; border-radius: 10px 10px 14px 14px; }
+  .t1::after { content: ""; position: absolute; left: 50%; top: 22%; width: 26%; height: 22%; margin-left: -13%; border: 3px solid #c8573a; border-bottom: 0; border-radius: 14px 14px 0 0; }
+  .t2 { background: #d5e3d0; }
+  .t2::before { content: ""; position: absolute; left: 50%; top: 50%; width: 56%; aspect-ratio: 1; margin: -28% 0 0 -28%; border-radius: 50%; background: #f7f3ea; box-shadow: inset 0 0 0 7px #3f6b4f; }
+  .t3 { background: #e4dcf0; }
+  .t3::before { content: ""; position: absolute; left: 22%; bottom: 14%; width: 22%; height: 58%; background: #5b4a86; border-radius: 40% 40% 8px 8px; }
+  .t3::after { content: ""; position: absolute; right: 20%; bottom: 14%; width: 26%; height: 40%; background: #8f7cc0; border-radius: 40% 40% 8px 8px; }
+  .t4 { background: #f6e6a8; }
+  .t4::before { content: ""; position: absolute; left: 50%; top: 50%; width: 60%; height: 34%; margin: -17% 0 0 -30%; background: #1b1b1f; border-radius: 40px; transform: rotate(-12deg); }
+  .t4::after { content: ""; position: absolute; left: 50%; top: 50%; width: 22%; aspect-ratio: 1; margin: -11% 0 0 -3%; background: #f6e6a8; border-radius: 50%; }
+  .buy { position: absolute; left: 14px; right: 14px; bottom: 16px; height: 40px; display: flex; align-items: center; justify-content: space-between; padding: 0 16px; font-size: 12px; font-weight: 650; color: #fff; background: #1b1b1f; border-radius: 999px; }
+  .buy span:last-child { color: #ffb29b; }
+
+  /* Features */
+  .features { display: grid; gap: 14px; padding: 0 0 72px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 24px; }
+  .icon { width: 40px; height: 40px; display: grid; place-items: center; border-radius: 11px; background: var(--surface-2); color: var(--accent); margin-bottom: 16px; }
+  .card h2 { font-size: 1.1rem; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .card p { margin: 0; color: var(--muted); font-size: .95rem; }
+
+  footer { border-top: 1px solid var(--line); padding: 24px 0 40px; color: #7b7b84; font-size: .85rem; }
+
+  /* Wider screens */
+  @media (min-width: 600px) {
+    .field { flex-direction: row; }
+    .field input { flex: 1; min-width: 0; }
+  }
+  @media (min-width: 900px) {
+    .wrap { padding: 0 40px; }
+    .hero { grid-template-columns: 1.15fr .85fr; gap: 64px; padding: 56px 0 96px; }
+    .features { grid-template-columns: repeat(3, 1fr); gap: 20px; padding-bottom: 96px; }
+    .phone { width: 300px; height: 612px; transform: rotate(3deg); }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .btn { transition: filter .15s, transform .1s; }
+    .field input { transition: border-color .15s; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="nav">
+    <div class="logo"><span class="logo-mark" aria-hidden="true"></span>Vitrinfy</div>
+    <span class="nav-note">Early access, 2027</span>
+  </header>
+
+  <main>
+    <section class="hero" aria-labelledby="headline">
+      <div>
+        <span class="eyebrow">For Instagram sellers</span>
+        <h1 id="headline">Your Instagram shop, as a <em>real website</em>.</h1>
+        <p class="sub">Vitrinfy reads your posts and turns them into a fast storefront with its own link, product pages and checkout. No design work, no copy-pasting, no losing sales in the DMs.</p>
+
+        <form class="waitlist" id="waitlist" novalidate>
+          <label for="email" class="sr" style="position:absolute;left:-9999px">Email address</label>
+          <div class="field">
+            <input id="email" name="email" type="email" inputmode="email" autocomplete="email"
+                   placeholder="you@yourshop.com" maxlength="254" required
+                   aria-describedby="email-error">
+            <button class="btn" type="submit">Join the waitlist</button>
+          </div>
+          <p class="error" id="email-error" role="alert" aria-live="polite"></p>
+          <p class="fine">One email when your spot opens. No spam.</p>
+        </form>
+
+        <div class="success" id="success" role="status" tabindex="-1">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#7ee0a3" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m8 12.5 3 3 5-6"/></svg>
+          <div>
+            <strong>You're on the list.</strong>
+            <span>We'll write to <b id="success-email"></b> when your spot opens.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="phone-stage" aria-hidden="true">
+        <div class="phone">
+          <div class="screen">
+            <div class="notch"></div>
+            <div class="status"><span>9:41</span><i></i></div>
+            <div class="url">atelier-mira.vitrinfy.com</div>
+            <div class="shop-head">
+              <div class="avatar"></div>
+              <div>
+                <div class="shop-name">Atelier Mira</div>
+                <div class="shop-meta">Handmade goods · 12.4k followers</div>
+              </div>
+            </div>
+            <div class="chips"><span>All</span><span>Bags</span><span>Ceramics</span></div>
+            <div class="grid">
+              <div class="item"><div class="thumb t1"></div><b>Leather tote</b><small>$84</small></div>
+              <div class="item"><div class="thumb t2"></div><b>Glazed plate</b><small>$32</small></div>
+              <div class="item"><div class="thumb t3"></div><b>Bud vase set</b><small>$46</small></div>
+              <div class="item"><div class="thumb t4"></div><b>Silk scrunchie</b><small>$14</small></div>
+            </div>
+            <div class="buy"><span>Cart · 2 items</span><span>Checkout</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="features" aria-label="Features">
+      <article class="card">
+        <div class="icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></div>
+        <h2>Live in minutes</h2>
+        <p>Connect your account and your posts, prices and captions become product pages automatically.</p>
+      </article>
+      <article class="card">
+        <div class="icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20"/></svg></div>
+        <h2>Real checkout</h2>
+        <p>Customers pay by card on your site. Orders land in one inbox instead of scattered DMs.</p>
+      </article>
+      <article class="card">
+        <div class="icon" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 4v5h-5"/></svg></div>
+        <h2>Always in sync</h2>
+        <p>Post a new item on Instagram and it appears on your site. Mark it sold out once, everywhere.</p>
+      </article>
+    </section>
+  </main>
+
+  <footer>© 2026 Vitrinfy. Not affiliated with Instagram or Meta.</footer>
+</div>
+
+<script>
+(function () {
+  var form = document.getElementById('waitlist');
+  var input = document.getElementById('email');
+  var error = document.getElementById('email-error');
+  var success = document.getElementById('success');
+  var successEmail = document.getElementById('success-email');
+  // Pragmatic check: something@domain.tld, no spaces, max 254 chars.
+  var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+  function validate(value) {
+    if (!value) return 'Please enter your email address.';
+    if (value.length > 254 || !EMAIL.test(value)) return 'That email doesn’t look right. Check it and try again.';
+    return '';
+  }
+  function show(msg) {
+    error.textContent = msg;
+    if (msg) input.setAttribute('aria-invalid', 'true');
+    else input.removeAttribute('aria-invalid');
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var value = input.value.trim();
+    var msg = validate(value);
+    show(msg);
+    if (msg) { input.focus(); return; }
+    // TODO: POST `value` to the real waitlist endpoint here.
+    successEmail.textContent = value;
+    form.style.display = 'none';
+    success.classList.add('show');
+    success.focus();
+  });
+
+  // Clear the error as soon as the input becomes valid.
+  input.addEventListener('input', function () {
+    if (input.hasAttribute('aria-invalid') && !validate(input.value.trim())) show('');
+  });
+})();
+</script>
+</body>
+</html>

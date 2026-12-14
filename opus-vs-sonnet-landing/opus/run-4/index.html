@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vitrinfy — Turn your Instagram shop into a real website</title>
+<meta name="description" content="Vitrinfy turns your Instagram shop into a real website with its own domain, product pages and checkout. Join the waitlist.">
+<meta name="color-scheme" content="dark">
+<style>
+  :root {
+    --bg: #11100e;
+    --surface: #1a1916;
+    --surface-2: #23211d;
+    --line: #2f2c27;
+    --text: #f2ede4;
+    --muted: #a39d92;
+    --accent: #ff7a45;
+    --accent-ink: #1b0d05;
+    --ok: #9fd8a4;
+    --error: #ff9b8a;
+    --radius: 14px;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.55 var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
+
+  .wrap { width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+
+  /* Header */
+  .top { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
+  .logo { display: inline-flex; align-items: center; gap: 10px; font-weight: 650; letter-spacing: -0.01em; text-decoration: none; font-size: 18px; }
+  .logo-mark {
+    width: 26px; height: 26px; border-radius: 7px; background: var(--accent);
+    position: relative; flex: none;
+  }
+  .logo-mark::after { /* an awning-like window */
+    content: ""; position: absolute; inset: 7px 6px 6px; border: 2px solid var(--accent-ink); border-top-width: 4px; border-radius: 2px;
+  }
+  .top-link { color: var(--muted); font-size: 14px; text-decoration: none; }
+  .top-link:hover { color: var(--text); }
+
+  /* Hero */
+  .hero { display: grid; gap: 48px; padding: 28px 0 56px; align-items: center; }
+  .eyebrow { display: inline-block; font-size: 14px; color: var(--muted); margin: 0 0 18px; }
+  .eyebrow b { color: var(--accent); font-weight: 600; }
+  h1 {
+    font-family: var(--serif); font-weight: 500;
+    font-size: clamp(2.4rem, 1.6rem + 3.6vw, 4.4rem);
+    line-height: 1.04; letter-spacing: -0.02em; margin: 0 0 20px;
+    text-wrap: balance;
+  }
+  h1 em { font-style: italic; color: var(--accent); }
+  .sub { font-size: clamp(1.05rem, 1rem + 0.3vw, 1.2rem); color: var(--muted); max-width: 34rem; margin: 0 0 32px; text-wrap: pretty; }
+
+  /* Waitlist form */
+  .waitlist { max-width: 30rem; }
+  .field-row { display: flex; flex-direction: column; gap: 10px; }
+  .waitlist label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 8px; }
+  .waitlist input {
+    width: 100%; min-height: 50px; padding: 0 16px;
+    background: var(--surface); color: var(--text);
+    border: 1px solid var(--line); border-radius: 10px;
+    font: inherit; font-size: 16px; /* 16px avoids iOS zoom */
+    transition: border-color .15s;
+  }
+  .waitlist input::placeholder { color: #6f6a61; }
+  .waitlist input:hover { border-color: #4a453d; }
+  .waitlist input:focus { outline: none; border-color: var(--accent); }
+  .waitlist input[aria-invalid="true"] { border-color: var(--error); }
+  .btn {
+    min-height: 50px; padding: 0 22px; border: 0; border-radius: 10px;
+    background: var(--accent); color: var(--accent-ink);
+    font: inherit; font-weight: 650; cursor: pointer; white-space: nowrap;
+    transition: transform .1s, filter .15s;
+  }
+  .btn:hover { filter: brightness(1.06); }
+  .btn:active { transform: translateY(1px); }
+  .btn[disabled] { opacity: .65; cursor: progress; }
+  .hint { min-height: 1.5em; margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+  .hint.is-error { color: var(--error); }
+
+  .success {
+    display: flex; gap: 14px; align-items: flex-start;
+    padding: 18px 20px; border: 1px solid #355a3a; background: #16201a; border-radius: 12px;
+  }
+  .success[hidden] { display: none; }
+  .success-icon {
+    flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--ok); position: relative; margin-top: 2px;
+  }
+  .success-icon::after {
+    content: ""; position: absolute; left: 10px; top: 6px; width: 6px; height: 12px;
+    border: solid #10251a; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg);
+  }
+  .success h2 { margin: 0 0 4px; font-size: 17px; }
+  .success p { margin: 0; color: var(--muted); font-size: 15px; }
+  .success strong { color: var(--text); font-weight: 600; word-break: break-all; }
+
+  .proof { margin: 22px 0 0; font-size: 14px; color: var(--muted); }
+
+  /* Phone mockup */
+  .stage { display: flex; justify-content: center; position: relative; }
+  .phone {
+    --w: 300px;
+    width: var(--w); aspect-ratio: 9 / 19; flex: none;
+    padding: 11px; border-radius: 46px;
+    background: #2a2824;
+    box-shadow: inset 0 0 0 1px #3d3a34, 0 40px 80px -30px rgba(0,0,0,.8);
+    position: relative;
+  }
+  .phone::before { /* side button */
+    content: ""; position: absolute; right: -3px; top: 120px; width: 3px; height: 64px; border-radius: 0 2px 2px 0; background: #3d3a34;
+  }
+  .screen {
+    height: 100%; border-radius: 36px; overflow: hidden; position: relative;
+    background: #f6f1e9; color: #1f1b16;
+    display: flex; flex-direction: column;
+    font-size: 11px; line-height: 1.3;
+  }
+  .island { position: absolute; top: 9px; left: 50%; transform: translateX(-50%); width: 84px; height: 24px; border-radius: 20px; background: #000; z-index: 2; }
+  .status { display: flex; justify-content: space-between; padding: 12px 22px 0; font-size: 11px; font-weight: 600; height: 38px; }
+  .status-icons { display: flex; gap: 4px; align-items: center; }
+  .status-icons i { display: block; background: #1f1b16; border-radius: 1px; }
+  .status-icons i:nth-child(1) { width: 3px; height: 5px; box-shadow: 4px -2px 0 #1f1b16, 8px -4px 0 #1f1b16; margin-right: 8px; }
+  .status-icons i:nth-child(2) { width: 18px; height: 9px; border-radius: 3px; background: none; border: 1.5px solid #1f1b16; position: relative; }
+  .status-icons i:nth-child(2)::after { content: ""; position: absolute; inset: 1px 4px 1px 1px; background: #1f1b16; border-radius: 1px; }
+
+  .store-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px 10px; border-bottom: 1px solid #e4dccf; }
+  .store-name { font-family: var(--serif); font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+  .store-url { font-size: 9.5px; color: #8a8174; }
+  .bag { width: 26px; height: 26px; border-radius: 50%; background: #1f1b16; color: #f6f1e9; display: grid; place-items: center; font-size: 10px; font-weight: 700; }
+  .store-banner { margin: 12px 16px 4px; padding: 12px 14px; border-radius: 12px; background: #1f1b16; color: #f6f1e9; }
+  .store-banner b { display: block; font-family: var(--serif); font-size: 15px; font-weight: 500; }
+  .store-banner span { font-size: 9.5px; opacity: .7; }
+  .chips { display: flex; gap: 6px; padding: 10px 16px 8px; }
+  .chip { padding: 4px 9px; border-radius: 20px; border: 1px solid #d9cfbf; font-size: 9.5px; }
+  .chip.on { background: #1f1b16; color: #f6f1e9; border-color: #1f1b16; }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 4px 16px 16px; }
+  .product .img { aspect-ratio: 1; border-radius: 10px; position: relative; overflow: hidden; margin-bottom: 6px; }
+  .product .pname { font-weight: 600; font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .product .price { color: #6b6256; font-size: 10px; }
+
+  /* Product art, drawn with CSS only */
+  .p-mug { background: #e5d3bd; }
+  .p-mug::before { content: ""; position: absolute; left: 30%; bottom: 22%; width: 36%; height: 42%; background: #c4532d; border-radius: 3px 3px 10px 10px; }
+  .p-mug::after { content: ""; position: absolute; left: 62%; bottom: 34%; width: 14%; height: 20%; border: 4px solid #c4532d; border-left: 0; border-radius: 0 10px 10px 0; }
+
+  .p-candle { background: #2f3b33; }
+  .p-candle::before { content: ""; position: absolute; left: 35%; bottom: 18%; width: 30%; height: 46%; background: #efe6d6; border-radius: 4px; box-shadow: inset 0 6px 0 #d9ccb6; }
+  .p-candle::after { content: ""; position: absolute; left: 46%; top: 18%; width: 8%; height: 14%; background: #ffb347; border-radius: 50% 50% 50% 50% / 70% 70% 30% 30%; }
+
+  .p-bag { background: #d9a679; }
+  .p-bag::before { content: ""; position: absolute; left: 24%; bottom: 18%; width: 52%; height: 44%; background: #f4ecdf; border-radius: 4px 4px 8px 8px; }
+  .p-bag::after { content: ""; position: absolute; left: 36%; top: 22%; width: 28%; height: 26%; border: 3px solid #f4ecdf; border-bottom: 0; border-radius: 20px 20px 0 0; }
+
+  .p-plant { background: #e9e1d4; }
+  .p-plant::before { content: ""; position: absolute; left: 34%; bottom: 16%; width: 32%; height: 26%; background: #b8674a; clip-path: polygon(0 0, 100% 0, 86% 100%, 14% 100%); }
+  .p-plant::after { content: ""; position: absolute; left: 30%; bottom: 40%; width: 40%; height: 40%; background: #4c7a4f; border-radius: 50% 50% 46% 46% / 60% 60% 40% 40%; }
+
+  .tag { position: absolute; top: 6px; left: 6px; padding: 2px 6px; border-radius: 10px; background: #f6f1e9; font-size: 8.5px; font-weight: 700; z-index: 1; }
+
+  .from-ig {
+    position: absolute; left: calc(50% - 230px); top: 70px;
+    padding: 10px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line);
+    font-size: 13px; color: var(--muted); box-shadow: 0 20px 40px -20px rgba(0,0,0,.7);
+  }
+  .from-ig b { display: block; color: var(--text); font-weight: 600; }
+  .to-web {
+    position: absolute; right: calc(50% - 236px); bottom: 90px;
+    padding: 10px 14px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line);
+    font-size: 13px; color: var(--muted); box-shadow: 0 20px 40px -20px rgba(0,0,0,.7);
+  }
+  .to-web b { display: block; color: var(--ok); font-weight: 600; }
+
+  /* Features */
+  .features { display: grid; gap: 14px; padding: 8px 0 80px; list-style: none; margin: 0; }
+  .card { padding: 24px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+  .card-num { font-family: var(--serif); font-style: italic; color: var(--accent); font-size: 20px; margin-bottom: 14px; display: block; }
+  .card h3 { margin: 0 0 8px; font-size: 18px; letter-spacing: -0.01em; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+
+  /* Small phones: shrink the mockup, hide floating labels */
+  @media (max-width: 420px) {
+    .phone { --w: 272px; }
+    .from-ig, .to-web { display: none; }
+  }
+  @media (min-width: 560px) {
+    .field-row { flex-direction: row; }
+    .field-row input { flex: 1; }
+  }
+  @media (min-width: 720px) {
+    .features { grid-template-columns: repeat(3, 1fr); gap: 18px; }
+  }
+  @media (min-width: 1024px) {
+    .wrap { padding: 0 40px; }
+    .hero { grid-template-columns: 1.1fr 1fr; gap: 64px; padding: 56px 0 96px; }
+    .phone { --w: 320px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="logo" href="/" aria-label="Vitrinfy home"><span class="logo-mark" aria-hidden="true"></span>Vitrinfy</a>
+      <a class="top-link" href="#waitlist">Join the waitlist</a>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="hero-title">
+        <div>
+          <p class="eyebrow"><b>Early access</b> · for Instagram sellers</p>
+          <h1 id="hero-title">Your Instagram shop, <em>as a real website.</em></h1>
+          <p class="sub">Vitrinfy reads your posts and turns them into a storefront with its own domain, product pages and checkout. Sell beyond DMs in an afternoon, without rebuilding your catalog.</p>
+
+          <form class="waitlist" id="waitlist" novalidate>
+            <label for="email">Work email</label>
+            <div class="field-row">
+              <input id="email" name="email" type="email" inputmode="email" autocomplete="email"
+                     placeholder="you@yourshop.com" maxlength="254" required aria-describedby="email-hint">
+              <button class="btn" type="submit">Get early access</button>
+            </div>
+            <p class="hint" id="email-hint" aria-live="polite">No spam. One email when your spot opens.</p>
+          </form>
+
+          <div class="success" id="success" role="status" tabindex="-1" hidden>
+            <span class="success-icon" aria-hidden="true"></span>
+            <div>
+              <h2>You're on the list.</h2>
+              <p>We'll write to <strong id="success-email"></strong> when your storefront is ready to set up.</p>
+            </div>
+          </div>
+
+          <p class="proof">Free while in beta · Works with any public Instagram shop</p>
+        </div>
+
+        <div class="stage" aria-hidden="true">
+          <div class="from-ig"><b>@clayandember</b>48 posts found</div>
+          <div class="phone">
+            <div class="screen">
+              <div class="island"></div>
+              <div class="status"><span>9:41</span><span class="status-icons"><i></i><i></i></span></div>
+              <div class="store-head">
+                <div>
+                  <div class="store-name">Clay &amp; Ember</div>
+                  <div class="store-url">clayandember.shop</div>
+                </div>
+                <div class="bag">2</div>
+              </div>
+              <div class="store-banner"><b>Winter collection</b><span>Handmade in small batches · Free shipping over $60</span></div>
+              <div class="chips"><span class="chip on">All</span><span class="chip">Ceramics</span><span class="chip">Home</span></div>
+              <div class="grid">
+                <div class="product"><div class="img p-mug"><span class="tag">New</span></div><div class="pname">Ember mug</div><div class="price">$28</div></div>
+                <div class="product"><div class="img p-candle"></div><div class="pname">Cedar candle</div><div class="price">$22</div></div>
+                <div class="product"><div class="img p-bag"></div><div class="pname">Market tote</div><div class="price">$34</div></div>
+                <div class="product"><div class="img p-plant"><span class="tag">−15%</span></div><div class="pname">Terracotta pot</div><div class="price">$19</div></div>
+              </div>
+            </div>
+          </div>
+          <div class="to-web"><b>Live on your domain</b>clayandember.shop</div>
+        </div>
+      </section>
+
+      <h2 class="sr-only">What you get</h2>
+      <ul class="features">
+        <li class="card">
+          <span class="card-num" aria-hidden="true">01</span>
+          <h3>Import in one step</h3>
+          <p>Connect your account and every post becomes a product with photos, title and price. New posts sync on their own.</p>
+        </li>
+        <li class="card">
+          <span class="card-num" aria-hidden="true">02</span>
+          <h3>Your own domain</h3>
+          <p>A fast storefront on yourshop.com that Google can find, not a link-in-bio page buried under someone else's brand.</p>
+        </li>
+        <li class="card">
+          <span class="card-num" aria-hidden="true">03</span>
+          <h3>Checkout, not DMs</h3>
+          <p>Customers pay by card on the site. Orders, stock and shipping details land in one place instead of fifty chats.</p>
+        </li>
+      </ul>
+    </main>
+  </div>
+
+<script>
+(function () {
+  var form = document.getElementById('waitlist');
+  var input = document.getElementById('email');
+  var hint = document.getElementById('email-hint');
+  var success = document.getElementById('success');
+  var successEmail = document.getElementById('success-email');
+  var button = form.querySelector('button');
+  var defaultHint = hint.textContent;
+
+  // Pragmatic check: local@domain.tld, no spaces, one @, a dot in the domain.
+  var EMAIL_RE = /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/;
+
+  function validate(value) {
+    if (!value) return 'Please enter your email address.';
+    if (value.length > 254) return 'That email address is too long.';
+    if (!EMAIL_RE.test(value)) return 'That doesn’t look like a valid email. Check for typos.';
+    return '';
+  }
+
+  function showError(msg) {
+    input.setAttribute('aria-invalid', 'true');
+    hint.textContent = msg;
+    hint.classList.add('is-error');
+  }
+
+  function clearError() {
+    input.removeAttribute('aria-invalid');
+    hint.textContent = defaultHint;
+    hint.classList.remove('is-error');
+  }
+
+  input.addEventListener('input', function () {
+    if (input.getAttribute('aria-invalid') === 'true' && !validate(input.value.trim())) clearError();
+  });
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var value = input.value.trim();
+    var error = validate(value);
+    if (error) { showError(error); input.focus(); return; }
+
+    clearError();
+    button.disabled = true;
+    button.textContent = 'Joining…';
+
+    // No backend yet: replace this timeout with a POST to the waitlist endpoint.
+    setTimeout(function () {
+      successEmail.textContent = value; // textContent, never innerHTML
+      form.hidden = true;
+      success.hidden = false;
+      success.focus();
+    }, 600);
+  });
+})();
+</script>
+</body>
+</html>

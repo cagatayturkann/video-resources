@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vitrinfy – Turn your Instagram shop into a real website</title>
+<meta name="description" content="Vitrinfy turns your Instagram shop into a fast, searchable website with its own checkout. Join the waitlist.">
+<style>
+  :root {
+    --bg: #0d0d0f;
+    --surface: #17171a;
+    --surface-2: #1f1f23;
+    --line: #2a2a30;
+    --text: #f3f1ec;
+    --muted: #a09d96;
+    --accent: #ff7a45;
+    --accent-ink: #1a0c05;
+    --ok: #5fd39a;
+    --err: #ff6b6b;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  .wrap { width: min(1160px, 100% - 40px); margin-inline: auto; }
+
+  /* nav */
+  header.nav { padding: 20px 0; }
+  .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 700; font-size: 1.15rem; letter-spacing: -0.01em; }
+  .brand-mark { width: 26px; height: 26px; border-radius: 8px; background: var(--accent); position: relative; }
+  .brand-mark::after { content: ""; position: absolute; inset: 7px; border: 2px solid var(--accent-ink); border-radius: 3px; }
+
+  /* hero */
+  .hero { display: grid; gap: 48px; padding: 24px 0 56px; align-items: center; }
+  .eyebrow { display: inline-block; font-size: .8rem; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; margin-bottom: 20px; }
+  h1 { font-size: clamp(2.1rem, 8.5vw, 3.9rem); line-height: 1.05; letter-spacing: -0.03em; font-weight: 750; }
+  h1 em { font-style: normal; color: var(--accent); }
+  .sub { margin-top: 20px; color: var(--muted); font-size: clamp(1rem, 4vw, 1.2rem); max-width: 34em; }
+
+  /* form */
+  .waitlist { margin-top: 32px; max-width: 480px; }
+  .row { display: flex; flex-direction: column; gap: 10px; }
+  .field { flex: 1; }
+  .field input {
+    width: 100%; height: 52px; padding: 0 16px;
+    background: var(--surface); color: var(--text);
+    border: 1px solid var(--line); border-radius: 12px;
+    font: inherit; outline: none;
+  }
+  .field input::placeholder { color: #6f6c66; }
+  .field input:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255,122,69,.25); }
+  .field input[aria-invalid="true"] { border-color: var(--err); }
+  button.cta {
+    height: 52px; padding: 0 24px; border: 0; border-radius: 12px; cursor: pointer;
+    background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 650;
+    transition: transform .08s ease, filter .15s ease;
+  }
+  button.cta:hover { filter: brightness(1.08); }
+  button.cta:active { transform: translateY(1px); }
+  button.cta:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+  .error { min-height: 1.4em; margin-top: 8px; font-size: .88rem; color: var(--err); }
+  .hint { font-size: .85rem; color: var(--muted); }
+  .success {
+    display: none; align-items: flex-start; gap: 14px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 18px;
+  }
+  .success .tick { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--ok); position: relative; }
+  .success .tick::after { content: ""; position: absolute; left: 10px; top: 5px; width: 6px; height: 12px; border: solid #06180f; border-width: 0 3px 3px 0; transform: rotate(45deg); }
+  .success strong { display: block; }
+  .success span.m { color: var(--muted); font-size: .92rem; overflow-wrap: anywhere; }
+  .waitlist.done form { display: none; }
+  .waitlist.done .success { display: flex; }
+
+  /* phone */
+  .stage { display: flex; justify-content: center; }
+  .phone {
+    width: 280px; aspect-ratio: 9 / 18.5; border-radius: 42px; padding: 10px;
+    background: #050506; border: 1px solid #34343b;
+    box-shadow: 0 30px 60px rgba(0,0,0,.55), inset 0 0 0 2px #1a1a1e;
+    position: relative;
+  }
+  .phone::before { /* side button */
+    content: ""; position: absolute; right: -3px; top: 110px; width: 3px; height: 52px; border-radius: 0 3px 3px 0; background: #34343b;
+  }
+  .screen { width: 100%; height: 100%; border-radius: 32px; background: #fbf8f3; color: #1b1814; overflow: hidden; position: relative; display: flex; flex-direction: column; }
+  .notch { position: absolute; top: 8px; left: 50%; width: 76px; height: 20px; margin-left: -38px; background: #050506; border-radius: 12px; z-index: 2; }
+  .status { height: 40px; flex: none; }
+  .shop-head { padding: 4px 16px 10px; display: flex; align-items: center; gap: 10px; }
+  .avatar { width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(135deg, #e8a06b, #c4572a); flex: none; }
+  .shop-name { font-weight: 700; font-size: .92rem; line-height: 1.2; }
+  .shop-tag { font-size: .68rem; color: #7b746a; }
+  .cart { margin-left: auto; width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid #1b1814; position: relative; flex: none; }
+  .cart::before { content: ""; position: absolute; left: 8px; top: 10px; width: 11px; height: 9px; border: 1.5px solid #1b1814; border-radius: 2px; }
+  .chips { display: flex; gap: 6px; padding: 0 16px 10px; font-size: .66rem; }
+  .chips span { padding: 3px 10px; border-radius: 999px; border: 1px solid #ddd5c8; color: #5c554b; }
+  .chips span:first-child { background: #1b1814; color: #fbf8f3; border-color: #1b1814; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 16px; }
+  .prod .img { aspect-ratio: 1 / 1.1; border-radius: 12px; position: relative; overflow: hidden; }
+  .prod h4 { font-size: .74rem; font-weight: 650; margin-top: 6px; line-height: 1.25; }
+  .prod p { font-size: .72rem; color: #7b746a; }
+  /* product art, CSS only */
+  .p1 { background: #f0d9c3; }
+  .p1::before { content: ""; position: absolute; left: 22%; right: 22%; top: 30%; bottom: 14%; background: #b5532b; border-radius: 6px 6px 14px 14px; }
+  .p1::after { content: ""; position: absolute; left: 32%; right: 32%; top: 14%; height: 26%; border: 4px solid #b5532b; border-bottom: 0; border-radius: 40px 40px 0 0; }
+  .p2 { background: #d9e4dc; }
+  .p2::before { content: ""; position: absolute; left: 50%; top: 50%; width: 62%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(circle at 38% 34%, #f6f1e7 0 30%, #e6dcc8 31% 100%); box-shadow: 0 6px 0 -2px #c9bda4; }
+  .p2::after { content: ""; position: absolute; left: 50%; top: 50%; width: 22%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: #5d7a68; }
+  .p3 { background: #e8dfef; }
+  .p3::before { content: ""; position: absolute; left: 50%; bottom: 14%; width: 34%; height: 54%; transform: translateX(-50%); background: linear-gradient(90deg, #2c2a3a 0 50%, #3a3750 50% 100%); border-radius: 8px 8px 10px 10px; }
+  .p3::after { content: ""; position: absolute; left: 50%; bottom: 62%; width: 14%; height: 14%; transform: translateX(-50%); background: #c9a45c; border-radius: 3px 3px 0 0; }
+  .p4 { background: #f3e3a8; }
+  .p4::before { content: ""; position: absolute; left: 14%; right: 14%; top: 36%; bottom: 36%; background: repeating-linear-gradient(90deg, #1b1814 0 12%, #f3e3a8 12% 20%); border-radius: 4px; }
+  .p4::after { content: ""; position: absolute; left: 14%; right: 14%; top: 36%; bottom: 36%; border: 3px solid #1b1814; border-radius: 4px; }
+  .buybar { margin: auto 16px 16px; height: 40px; border-radius: 12px; background: #1b1814; color: #fbf8f3; display: flex; align-items: center; justify-content: center; font-size: .78rem; font-weight: 600; flex: none; }
+  .url { position: absolute; left: 50%; bottom: -34px; transform: translateX(-50%); font-size: .78rem; color: var(--muted); white-space: nowrap; }
+  .phone-wrap { position: relative; padding-bottom: 40px; }
+
+  /* features */
+  .features { display: grid; gap: 16px; padding: 24px 0 72px; }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; }
+  .icon { width: 40px; height: 40px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); margin-bottom: 16px; position: relative; }
+  .icon i { position: absolute; background: var(--accent); }
+  .i-sync i:nth-child(1) { left: 10px; top: 12px; width: 20px; height: 3px; border-radius: 2px; }
+  .i-sync i:nth-child(2) { left: 10px; top: 19px; width: 14px; height: 3px; border-radius: 2px; }
+  .i-sync i:nth-child(3) { left: 10px; top: 26px; width: 20px; height: 3px; border-radius: 2px; }
+  .i-seo i:nth-child(1) { left: 9px; top: 9px; width: 16px; height: 16px; border: 3px solid var(--accent); border-radius: 50%; background: none; }
+  .i-seo i:nth-child(2) { left: 24px; top: 25px; width: 9px; height: 3px; border-radius: 2px; transform: rotate(45deg); }
+  .i-pay i:nth-child(1) { left: 8px; top: 12px; width: 24px; height: 16px; border-radius: 4px; }
+  .i-pay i:nth-child(2) { left: 8px; top: 16px; width: 24px; height: 4px; background: var(--surface-2); }
+  .icon i:nth-child(n+3) { }
+  .card h3 { font-size: 1.1rem; letter-spacing: -0.01em; margin-bottom: 6px; }
+  .card p { color: var(--muted); font-size: .96rem; }
+
+  footer { border-top: 1px solid var(--line); padding: 24px 0 40px; color: var(--muted); font-size: .85rem; }
+
+  /* 768+ */
+  @media (min-width: 768px) {
+    .row { flex-direction: row; }
+    .features { grid-template-columns: repeat(3, 1fr); }
+  }
+  /* desktop */
+  @media (min-width: 1024px) {
+    .hero { grid-template-columns: 1.15fr .85fr; gap: 64px; padding: 56px 0 88px; }
+    .phone { width: 320px; }
+  }
+  @media (max-width: 380px) {
+    .wrap { width: calc(100% - 32px); }
+    .phone { width: 250px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<header class="nav">
+  <div class="wrap"><span class="brand"><span class="brand-mark" aria-hidden="true"></span>Vitrinfy</span></div>
+</header>
+
+<main>
+  <section class="wrap hero">
+    <div>
+      <span class="eyebrow">Early access, limited spots</span>
+      <h1>Your Instagram shop, as a <em>real website</em>.</h1>
+      <p class="sub">Vitrinfy turns your posts into a fast storefront with its own link, search and checkout. No DMs to answer, no code to write, and Google can finally find you.</p>
+
+      <div class="waitlist" id="waitlist">
+        <form id="form" novalidate>
+          <label for="email" class="hint" style="display:block;margin-bottom:8px">Join the waitlist</label>
+          <div class="row">
+            <div class="field">
+              <input id="email" name="email" type="email" inputmode="email" autocomplete="email"
+                     placeholder="you@yourshop.com" maxlength="254" required
+                     aria-describedby="email-error">
+            </div>
+            <button class="cta" type="submit">Get early access</button>
+          </div>
+          <p class="error" id="email-error" role="alert"></p>
+        </form>
+        <div class="success" role="status" aria-live="polite">
+          <span class="tick" aria-hidden="true"></span>
+          <div>
+            <strong>You're on the list.</strong>
+            <span class="m" id="done-email"></span>
+            <span class="m" style="display:block">We'll write when your spot opens.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="phone-wrap">
+        <div class="phone" aria-label="Sample Vitrinfy storefront on a phone" role="img">
+          <div class="screen">
+            <div class="notch"></div>
+            <div class="status"></div>
+            <div class="shop-head">
+              <div class="avatar"></div>
+              <div>
+                <div class="shop-name">Terra Atelier</div>
+                <div class="shop-tag">Handmade ceramics &amp; goods</div>
+              </div>
+              <div class="cart"></div>
+            </div>
+            <div class="chips"><span>All</span><span>Mugs</span><span>Plates</span></div>
+            <div class="grid">
+              <div class="prod"><div class="img p1"></div><h4>Clay mug</h4><p>$24</p></div>
+              <div class="prod"><div class="img p2"></div><h4>Speckle plate</h4><p>$32</p></div>
+              <div class="prod"><div class="img p3"></div><h4>Bud vase</h4><p>$38</p></div>
+              <div class="prod"><div class="img p4"></div><h4>Stripe tray</h4><p>$29</p></div>
+            </div>
+            <div class="buybar">Checkout · 2 items</div>
+          </div>
+        </div>
+        <div class="url">terra-atelier.vitrinfy.com</div>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap features" aria-label="Features">
+    <article class="card">
+      <div class="icon i-sync" aria-hidden="true"><i></i><i></i><i></i></div>
+      <h3>Syncs from Instagram</h3>
+      <p>Post as usual. Photos, captions and prices become product pages on their own.</p>
+    </article>
+    <article class="card">
+      <div class="icon i-seo" aria-hidden="true"><i></i><i></i></div>
+      <h3>Found on Google</h3>
+      <p>Every product gets a clean URL and search-ready markup, so new buyers can find you.</p>
+    </article>
+    <article class="card">
+      <div class="icon i-pay" aria-hidden="true"><i></i><i></i></div>
+      <h3>Checkout built in</h3>
+      <p>Customers pay in one tap instead of waiting for a reply to their DM.</p>
+    </article>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">&copy; 2026 Vitrinfy. We only use your email to tell you when access opens.</div>
+</footer>
+
+<script>
+(function () {
+  var form = document.getElementById('form');
+  var input = document.getElementById('email');
+  var err = document.getElementById('email-error');
+  var box = document.getElementById('waitlist');
+  var done = document.getElementById('done-email');
+  // Practical check: something@domain.tld, no spaces, no double dots.
+  var RE = /^[^\s@.][^\s@]*@[^\s@.]+(\.[^\s@.]+)+$/;
+
+  function validate(v) {
+    if (!v) return 'Enter your email address.';
+    if (v.length > 254 || v.indexOf('..') !== -1 || !RE.test(v)) return 'That email doesn’t look right. Check it and try again.';
+    return '';
+  }
+  function show(msg) {
+    err.textContent = msg;
+    input.setAttribute('aria-invalid', msg ? 'true' : 'false');
+  }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var v = input.value.trim();
+    var msg = validate(v);
+    show(msg);
+    if (msg) { input.focus(); return; }
+    // No backend yet: connect your signup endpoint here.
+    done.textContent = v; // textContent, never innerHTML
+    box.classList.add('done');
+  });
+  input.addEventListener('input', function () {
+    if (input.getAttribute('aria-invalid') === 'true') show(validate(input.value.trim()));
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,399 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vitrinfy: turn your Instagram shop into a real website</title>
+<meta name="description" content="Vitrinfy turns your Instagram shop into a fast, real website with your products, prices and checkout. Join the waitlist.">
+<meta name="color-scheme" content="dark">
+<style>
+  :root {
+    --bg: #141210;
+    --surface: #1c1a17;
+    --surface-2: #24211d;
+    --line: #322e29;
+    --text: #f3eee7;
+    --muted: #a39b90;
+    --accent: #e58a5b;
+    --accent-ink: #1a0f09;
+    --ok: #8fcf9a;
+    --err: #f08a7e;
+    --radius: 14px;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, ui-serif, serif;
+    --sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 16px/1.55 var(--sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  a { color: inherit; }
+
+  .wrap { width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+
+  /* Header */
+  .top { display: flex; align-items: center; justify-content: space-between; padding: 20px 0; }
+  .logo { display: inline-flex; align-items: center; gap: 10px; font-weight: 650; font-size: 18px; text-decoration: none; }
+  .logo-mark {
+    width: 26px; height: 26px; border-radius: 7px; background: var(--accent);
+    display: grid; place-items: center;
+  }
+  .logo-mark::before {
+    content: ""; width: 12px; height: 9px; border: 2px solid var(--accent-ink); border-top-width: 4px; border-radius: 2px;
+  }
+  .top-link { color: var(--muted); font-size: 15px; text-decoration: none; }
+  .top-link:hover { color: var(--text); }
+
+  /* Hero */
+  .hero {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 48px;
+    padding: 28px 0 56px;
+    align-items: center;
+  }
+  .kicker { color: var(--accent); font-size: 15px; font-weight: 550; margin: 0 0 16px; }
+  h1 {
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: clamp(38px, 9.5vw, 68px);
+    line-height: 1.04;
+    letter-spacing: -0.015em;
+    margin: 0 0 20px;
+    text-wrap: balance;
+  }
+  h1 em { font-style: italic; color: var(--accent); }
+  .sub { color: var(--muted); font-size: 18px; max-width: 34em; margin: 0 0 32px; }
+
+  /* Waitlist */
+  .waitlist { max-width: 480px; }
+  .field-row { display: flex; flex-direction: column; gap: 10px; }
+  .waitlist label.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .waitlist input {
+    flex: 1; min-width: 0;
+    height: 52px; padding: 0 16px;
+    background: var(--surface); color: var(--text);
+    border: 1px solid var(--line); border-radius: 10px;
+    font: inherit; font-size: 16px;
+  }
+  .waitlist input::placeholder { color: #776f65; }
+  .waitlist input:focus { outline: none; border-color: var(--accent); }
+  .waitlist input[aria-invalid="true"] { border-color: var(--err); }
+  .btn {
+    height: 52px; padding: 0 22px;
+    background: var(--accent); color: var(--accent-ink);
+    border: 0; border-radius: 10px;
+    font: inherit; font-weight: 650; font-size: 16px;
+    cursor: pointer;
+    transition: background-color .15s ease;
+  }
+  .btn:hover { background: #ee9a6e; }
+  .btn:focus-visible, .waitlist input:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  .btn[disabled] { opacity: .7; cursor: progress; }
+  .hint { min-height: 22px; margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+  .hint.error { color: var(--err); }
+
+  .success {
+    display: flex; gap: 14px; align-items: flex-start;
+    padding: 18px; border: 1px solid #2f4a35; background: #18221a; border-radius: 12px;
+  }
+  .success[hidden] { display: none; }
+  .check {
+    flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--ok);
+    display: grid; place-items: center;
+  }
+  .check::before {
+    content: ""; width: 10px; height: 5px; margin-top: -3px;
+    border-left: 2.5px solid #10200f; border-bottom: 2.5px solid #10200f; transform: rotate(-45deg);
+  }
+  .success strong { display: block; font-size: 16px; margin-bottom: 2px; }
+  .success p { margin: 0; color: var(--muted); font-size: 15px; }
+  .success p b { color: var(--text); font-weight: 600; word-break: break-all; }
+
+  /* Phone mockup (CSS only) */
+  .stage { display: flex; justify-content: center; }
+  .phone {
+    --w: min(300px, 78vw);
+    width: var(--w);
+    aspect-ratio: 9 / 19;
+    padding: 10px;
+    border-radius: 46px;
+    background: #0b0a09;
+    border: 1px solid #3a352f;
+    box-shadow: 0 0 0 6px #1f1c19, 0 40px 80px -30px rgba(0,0,0,.8);
+    position: relative;
+  }
+  .phone::after { /* side button */
+    content: ""; position: absolute; right: -9px; top: 22%; width: 3px; height: 64px; border-radius: 2px; background: #2a2622;
+  }
+  .screen {
+    height: 100%; border-radius: 37px; overflow: hidden;
+    background: #faf6f0; color: #231d17;
+    display: flex; flex-direction: column;
+    font-size: 11px;
+  }
+  .status { display: flex; justify-content: space-between; align-items: center; padding: 12px 22px 6px; font-weight: 650; font-size: 11px; }
+  .notch { width: 76px; height: 20px; border-radius: 12px; background: #0b0a09; }
+  .bars { display: inline-flex; gap: 2px; align-items: flex-end; }
+  .bars i { display: block; width: 3px; background: #231d17; border-radius: 1px; }
+  .bars i:nth-child(1) { height: 4px; } .bars i:nth-child(2) { height: 6px; } .bars i:nth-child(3) { height: 8px; }
+
+  .url { margin: 4px 14px 10px; padding: 6px 10px; border-radius: 8px; background: #efe8de; color: #6d6156; text-align: center; font-size: 10px; }
+
+  .shop-head { display: flex; align-items: center; justify-content: space-between; padding: 0 16px 10px; }
+  .shop-name { font-family: var(--serif); font-size: 17px; font-weight: 600; }
+  .cart { position: relative; width: 18px; height: 14px; border: 1.6px solid #231d17; border-radius: 2px 2px 4px 4px; }
+  .cart::before { content: ""; position: absolute; left: 3px; top: -6px; width: 8px; height: 6px; border: 1.6px solid #231d17; border-bottom: 0; border-radius: 5px 5px 0 0; }
+  .cart b { position: absolute; right: -7px; top: -8px; width: 13px; height: 13px; border-radius: 50%; background: #c4602f; color: #fff; font-size: 8px; display: grid; place-items: center; }
+
+  .banner { margin: 0 14px 12px; padding: 12px; border-radius: 12px; background: #2f3b2f; color: #f1ece2; }
+  .banner small { display: block; opacity: .75; font-size: 9.5px; }
+  .banner strong { font-family: var(--serif); font-size: 14px; font-weight: 500; }
+
+  .tabs { display: flex; gap: 6px; padding: 0 14px 10px; }
+  .tabs span { padding: 4px 9px; border-radius: 20px; background: #efe8de; font-size: 9.5px; color: #6d6156; }
+  .tabs span.on { background: #231d17; color: #faf6f0; }
+
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 0 14px; }
+  .product { display: flex; flex-direction: column; gap: 4px; }
+  .thumb { aspect-ratio: 1 / 1.05; border-radius: 10px; position: relative; overflow: hidden; }
+  .pname { font-weight: 600; font-size: 10.5px; line-height: 1.25; }
+  .price { color: #6d6156; font-size: 10px; }
+
+  /* Product art, drawn with CSS */
+  .p-mug { background: #e9d6c3; }
+  .p-mug::before { content: ""; position: absolute; left: 28%; bottom: 22%; width: 38%; height: 42%; background: #c4602f; border-radius: 4px 4px 14px 14px; }
+  .p-mug::after { content: ""; position: absolute; left: 63%; bottom: 33%; width: 14%; height: 20%; border: 4px solid #c4602f; border-left: 0; border-radius: 0 10px 10px 0; }
+
+  .p-candle { background: #d9dccb; }
+  .p-candle::before { content: ""; position: absolute; left: 34%; bottom: 20%; width: 32%; height: 45%; background: #f6f0e4; border-radius: 6px; box-shadow: inset 0 -10px 0 #e8dfcd; }
+  .p-candle::after { content: ""; position: absolute; left: 47%; bottom: 66%; width: 6%; height: 12%; background: #e79a3c; border-radius: 50% 50% 50% 50% / 70% 70% 30% 30%; }
+
+  .p-tote { background: #3f4a3c; }
+  .p-tote::before { content: ""; position: absolute; left: 25%; bottom: 16%; width: 50%; height: 48%; background: #e8dcc6; border-radius: 3px 3px 6px 6px; }
+  .p-tote::after { content: ""; position: absolute; left: 36%; bottom: 58%; width: 28%; height: 20%; border: 3px solid #e8dcc6; border-bottom: 0; border-radius: 30px 30px 0 0; }
+
+  .p-plate { background: #efc9a9; }
+  .p-plate::before { content: ""; position: absolute; inset: 20%; border-radius: 50%; background: #f8f1e7; box-shadow: inset 0 0 0 7px #e9dccb; }
+  .p-plate::after { content: ""; position: absolute; left: 41%; top: 41%; width: 18%; height: 18%; border-radius: 50%; background: #2f3b2f; }
+
+  .tag { position: absolute; left: 6px; top: 6px; padding: 2px 6px; border-radius: 6px; background: #faf6f0; font-size: 8.5px; font-weight: 600; }
+
+  .buybar { margin: auto 14px 14px; padding-top: 12px; }
+  .buybar span { display: block; text-align: center; padding: 9px; border-radius: 10px; background: #231d17; color: #faf6f0; font-weight: 600; font-size: 11px; }
+  .homebar { width: 34%; height: 4px; border-radius: 3px; background: #231d17; margin: 0 auto 8px; opacity: .85; }
+
+  /* Feature cards */
+  .features {
+    display: grid; grid-template-columns: 1fr; gap: 14px;
+    padding: 8px 0 72px;
+    margin: 0; list-style: none;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 22px;
+  }
+  .icon { width: 36px; height: 36px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--line); display: grid; place-items: center; margin-bottom: 16px; color: var(--accent); }
+  .icon svg { width: 18px; height: 18px; }
+  .card h2 { font-size: 17px; font-weight: 650; margin: 0 0 6px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+
+  /* Breakpoints */
+  @media (min-width: 560px) {
+    .field-row { flex-direction: row; }
+    .btn { flex: none; }
+  }
+  @media (min-width: 760px) {
+    .features { grid-template-columns: repeat(3, 1fr); }
+  }
+  @media (min-width: 960px) {
+    .wrap { padding: 0 40px; }
+    .top { padding: 28px 0; }
+    .hero { grid-template-columns: 1.15fr .85fr; gap: 64px; padding: 56px 0 88px; }
+    .sub { font-size: 19px; }
+    .phone { --w: 310px; }
+  }
+  @media (min-width: 1280px) {
+    .wrap { padding: 0 56px; }
+    .phone { --w: 330px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <a class="logo" href="#" aria-label="Vitrinfy home"><span class="logo-mark" aria-hidden="true"></span>Vitrinfy</a>
+      <a class="top-link" href="#waitlist">Join the waitlist</a>
+    </header>
+
+    <main>
+      <section class="hero" aria-labelledby="hero-title">
+        <div>
+          <p class="kicker">For shops that sell through DMs</p>
+          <h1 id="hero-title">Your Instagram shop, as a <em>real website</em>.</h1>
+          <p class="sub">Vitrinfy reads your posts and turns them into a storefront with product pages, prices and checkout. No more "price in DM". Your link in bio finally sells.</p>
+
+          <div class="waitlist" id="waitlist">
+            <form id="waitlist-form" novalidate>
+              <div class="field-row">
+                <label class="sr" for="email">Email address</label>
+                <input id="email" name="email" type="email" inputmode="email" autocomplete="email"
+                       placeholder="you@yourshop.com" maxlength="254" required aria-describedby="email-hint">
+                <button class="btn" type="submit">Get early access</button>
+              </div>
+              <p class="hint" id="email-hint" aria-live="polite">Free during beta. One email when your spot opens.</p>
+            </form>
+
+            <div class="success" id="waitlist-success" role="status" tabindex="-1" hidden>
+              <span class="check" aria-hidden="true"></span>
+              <div>
+                <strong>You're on the list.</strong>
+                <p>We'll write to <b id="success-email"></b> when your storefront is ready to set up.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="stage" aria-hidden="true">
+          <div class="phone">
+            <div class="screen">
+              <div class="status">
+                <span>9:41</span>
+                <span class="notch"></span>
+                <span class="bars"><i></i><i></i><i></i></span>
+              </div>
+              <div class="url">atolyekil.vitrinfy.com</div>
+              <div class="shop-head">
+                <span class="shop-name">Atölye Kil</span>
+                <span class="cart"><b>2</b></span>
+              </div>
+              <div class="banner">
+                <small>Handmade in Izmir</small>
+                <strong>Winter table collection</strong>
+              </div>
+              <div class="tabs">
+                <span class="on">All</span><span>Mugs</span><span>Plates</span><span>Home</span>
+              </div>
+              <div class="grid">
+                <div class="product">
+                  <div class="thumb p-mug"><span class="tag">New</span></div>
+                  <span class="pname">Terracotta mug</span>
+                  <span class="price">₺420</span>
+                </div>
+                <div class="product">
+                  <div class="thumb p-candle"></div>
+                  <span class="pname">Fig soy candle</span>
+                  <span class="price">₺360</span>
+                </div>
+                <div class="product">
+                  <div class="thumb p-tote"></div>
+                  <span class="pname">Linen tote</span>
+                  <span class="price">₺290</span>
+                </div>
+                <div class="product">
+                  <div class="thumb p-plate"><span class="tag">Last 3</span></div>
+                  <span class="pname">Speckled plate</span>
+                  <span class="price">₺540</span>
+                </div>
+              </div>
+              <div class="buybar"><span>Checkout · ₺780</span></div>
+              <div class="homebar"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <ul class="features" aria-label="Features">
+        <li class="card">
+          <div class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16v16H4z"/><path d="M4 9h16M9 9v11"/></svg>
+          </div>
+          <h2>Built from your posts</h2>
+          <p>Connect your account and your products, photos and captions become product pages in minutes.</p>
+        </li>
+        <li class="card">
+          <div class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg>
+          </div>
+          <h2>Checkout, not DMs</h2>
+          <p>Prices, stock and payments on one page, so customers buy at 2 a.m. without waiting for a reply.</p>
+        </li>
+        <li class="card">
+          <div class="icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9"/><path d="M21 3v6h-6"/></svg>
+          </div>
+          <h2>Stays in sync</h2>
+          <p>Post a new product on Instagram and it shows up on your site. Sold out there, sold out here.</p>
+        </li>
+      </ul>
+    </main>
+  </div>
+
+<script>
+  (function () {
+    var form = document.getElementById('waitlist-form');
+    var input = document.getElementById('email');
+    var hint = document.getElementById('email-hint');
+    var success = document.getElementById('waitlist-success');
+    var successEmail = document.getElementById('success-email');
+    var defaultHint = hint.textContent;
+
+    // Pragmatic check: one @, no spaces, a dot in the domain, sane lengths.
+    var EMAIL_RE = /^[^\s@]{1,64}@[^\s@]+\.[^\s@.]{2,}$/;
+
+    function validate(value) {
+      if (!value) return 'Enter your email address.';
+      if (value.length > 254 || !EMAIL_RE.test(value) || /\.\./.test(value)) {
+        return 'That email doesn’t look right. Check it and try again.';
+      }
+      return '';
+    }
+
+    function showError(msg) {
+      input.setAttribute('aria-invalid', 'true');
+      hint.textContent = msg;
+      hint.classList.add('error');
+    }
+
+    function clearError() {
+      input.removeAttribute('aria-invalid');
+      hint.textContent = defaultHint;
+      hint.classList.remove('error');
+    }
+
+    input.addEventListener('input', function () {
+      if (input.getAttribute('aria-invalid') === 'true' && !validate(input.value.trim())) clearError();
+    });
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var value = input.value.trim();
+      var error = validate(value);
+      if (error) {
+        showError(error);
+        input.focus();
+        return;
+      }
+      clearError();
+
+      // No backend yet: replace this block with a POST to your waitlist endpoint.
+      successEmail.textContent = value; // textContent, never innerHTML
+      form.hidden = true;
+      success.hidden = false;
+      success.focus();
+    });
+  })();
+</script>
+</body>
+</html>
