@@ -6,6 +6,7 @@ prompt'lar, çalışan dosyalar ve kurulum notları. Her video kendi klasöründ
 | Video | Ne var | Klasör |
 |---|---|---|
 | Reels (EN) · Opus vs Sonnet, same landing page | Same prompt, 5 runs per model: the prompt, all 10 pages, cost and time ([side by side](https://cagatayturkann.github.io/video-resources/opus-vs-sonnet-landing/)) | [`opus-vs-sonnet-landing`](opus-vs-sonnet-landing/) |
+| Reels · 25 skill kurdum, 11'i hiç açılmadı | Kurduğun her Claude Code skill'inin kaç kez açıldığını ve bir kurala ya da ajana bağlı olup olmadığını sayan betik | [`claude-code-skill-usage`](claude-code-skill-usage/) |
 | Reels · Claude Code Wrapped | Kendi Claude Code sayılarını çıkaran betik: oturum, mesaj, soru, en çok yazdığın kelime, gece payı, komut, token | [`claude-code-wrapped`](claude-code-wrapped/) |
 | Token Nedir? Türkçe Yazınca Neden Daha Çok Ödüyorsun | Claude Code faturanı hesaplayan betik: API karşılığı, önbellek payı, modeller, Türkçe payı | [`claude-code-bill`](claude-code-bill/) |
 | Google Antigravity ile Ücretsiz 3B Short Yap: 4 Dosya | 4 katmanlı prompt şablonu (TR + [EN](antigravity-3d-short/PROMPT.en.md)), Blender + ses + birleştirme dosyaları | [`antigravity-3d-short`](antigravity-3d-short/) |
