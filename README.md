@@ -5,6 +5,7 @@ prompt'lar, çalışan dosyalar ve kurulum notları. Her video kendi klasöründ
 
 | Video | Ne var | Klasör |
 |---|---|---|
+| Reels · Videolarımın müziğini de yapay zekâ yapıyor | ACE-Step 1.5 ile kendi bilgisayarında telifsiz müzik: 3 tarzın prompt'u (lo-fi 85, elektronik 120, sinematik 100 BPM), ayarlar ve kurulum | [`ai-music-ace-step`](ai-music-ace-step/) |
 | Reels (EN) · Opus vs Sonnet, same landing page | Same prompt, 5 runs per model: the prompt, all 10 pages, cost and time ([side by side](https://cagatayturkann.github.io/video-resources/opus-vs-sonnet-landing/)) | [`opus-vs-sonnet-landing`](opus-vs-sonnet-landing/) |
 | Reels · 25 skill kurdum, 11'i hiç açılmadı | Kurduğun her Claude Code skill'inin kaç kez açıldığını ve bir kurala ya da ajana bağlı olup olmadığını sayan betik | [`claude-code-skill-usage`](claude-code-skill-usage/) |
 | Reels · Claude Code Wrapped | Kendi Claude Code sayılarını çıkaran betik: oturum, mesaj, soru, en çok yazdığın kelime, gece payı, komut, token | [`claude-code-wrapped`](claude-code-wrapped/) |
