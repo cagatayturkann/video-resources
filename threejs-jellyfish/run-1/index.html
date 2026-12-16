@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bioluminescent Jellyfish</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000206; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+// ---- Loop: every motion is a whole-number multiple of one 12 s cycle -------------------------
+const LOOP = 12;          // seconds
+const PULSES = 6;         // bell contractions per loop
+
+// Deterministic random so every load looks the same
+let seed = 1337;
+const rand = () => ((seed = (seed * 16807) % 2147483647) - 1) / 2147483646;
+
+// ---- Renderer / scene / camera ----------------------------------------------------------------
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setClearColor(0x000206, 1);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.fog = new THREE.FogExp2(0x01060c, 0.045);
+
+const camera = new THREE.PerspectiveCamera(50, 9 / 16, 0.1, 100);
+camera.position.set(0, 0.2, 8.5);
+camera.lookAt(0, 0.1, 0);
+
+const uniforms = {
+  uPhase: { value: 0 },   // 0..2π over one loop
+  uT: { value: 0 },       // 0..1 over one loop
+  uPulse: { value: 0 },   // 0..1 bell contraction
+};
+
+// ---- Background: deep-water gradient + soft light rays from above ------------------------------
+const bgMat = new THREE.ShaderMaterial({
+  uniforms: { uPhase: uniforms.uPhase },
+  depthWrite: false,
+  fog: false,
+  vertexShader: /* glsl */`
+    varying vec2 vUv;
+    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
+  `,
+  fragmentShader: /* glsl */`
+    varying vec2 vUv;
+    uniform float uPhase;
+    void main() {
+      vec2 uv = vUv;
+      // depth gradient: faint teal near the surface, black in the abyss
+      vec3 top = vec3(0.020, 0.085, 0.120);
+      vec3 mid = vec3(0.004, 0.025, 0.045);
+      vec3 bot = vec3(0.000, 0.004, 0.010);
+      vec3 col = mix(bot, mid, smoothstep(0.0, 0.55, uv.y));
+      col = mix(col, top, smoothstep(0.55, 1.0, uv.y));
+
+      // god rays fanning down from a point above the frame
+      vec2 src = vec2(0.58, 1.35);
+      vec2 d = uv - src;
+      float ang = atan(d.x, -d.y);
+      float r = 0.0;
+      r += pow(0.5 + 0.5 * sin(ang * 23.0 + uPhase * 1.0 + 0.3), 6.0) * 0.55;
+      r += pow(0.5 + 0.5 * sin(ang * 37.0 - uPhase * 2.0 + 1.7), 8.0) * 0.40;
+      r += pow(0.5 + 0.5 * sin(ang * 13.0 + uPhase * 1.0 + 4.1), 4.0) * 0.35;
+      r *= 0.75 + 0.25 * sin(uPhase * 2.0 + ang * 5.0);
+      float fall = smoothstep(0.05, 1.0, uv.y) * (1.0 - smoothstep(0.0, 1.4, length(d) - 0.35));
+      col += vec3(0.10, 0.32, 0.40) * r * fall * 0.55;
+
+      // shimmering surface glow at the very top
+      float sh = 0.5 + 0.5 * sin(uv.x * 30.0 + uPhase * 3.0) * sin(uv.x * 17.0 - uPhase * 2.0);
+      col += vec3(0.05, 0.18, 0.22) * smoothstep(0.86, 1.0, uv.y) * (0.6 + 0.4 * sh);
+
+      // vignette
+      vec2 v = uv - 0.5;
+      col *= 1.0 - dot(v * vec2(1.3, 0.9), v * vec2(1.3, 0.9)) * 1.1;
+      gl_FragColor = vec4(col, 1.0);
+    }
+  `,
+});
+const bg = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), bgMat);
+bg.renderOrder = -10;
+camera.add(bg);
+scene.add(camera);
+
+function fitBackground() {
+  const dist = 40;
+  const h = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * dist;
+  bg.position.set(0, 0, -dist);
+  bg.scale.set(h * camera.aspect * 1.05, h * 1.05, 1);
+}
+
+// ---- Jellyfish -------------------------------------------------------------------------------
+const jelly = new THREE.Group();
+scene.add(jelly);
+
+const BELL_THETA = Math.PI * 0.56;            // how far down the bell dome reaches
+const RIM_R = Math.sin(BELL_THETA);
+const RIM_Y = Math.cos(BELL_THETA);
+
+// shared GLSL for bell deformation (used by bell and inner bell)
+const bellDeform = /* glsl */`
+  uniform float uPulse;
+  uniform float uPhase;
+  vec3 deformBell(vec3 p, float rimAmt) {
+    float h = clamp(1.0 - (p.y - ${RIM_Y.toFixed(4)}) / (1.0 - ${RIM_Y.toFixed(4)}), 0.0, 1.0); // 0 top, 1 rim
+    float phi = atan(p.z, p.x);
+    float squeeze = 1.0 - uPulse * (0.10 + 0.22 * h * h) * rimAmt;
+    p.xz *= squeeze;
+    p.y *= 1.0 + uPulse * 0.14;
+    p.y += uPulse * 0.06 * h;
+    // gentle scalloped rim and a soft travelling ripple
+    float sc = sin(phi * 16.0) * 0.018 * h * h;
+    float rip = sin(phi * 3.0 + uPhase * 2.0) * 0.02 * h;
+    p.xz *= 1.0 + sc + rip;
+    return p;
+  }
+`;
+
+const bellMat = new THREE.ShaderMaterial({
+  uniforms,
+  transparent: true,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  blending: THREE.AdditiveBlending,
+  vertexShader: /* glsl */`
+    ${bellDeform}
+    varying vec3 vN; varying vec3 vView; varying float vH; varying float vPhi;
+    void main() {
+      vec3 p = deformBell(position, 1.0);
+      vH = clamp(1.0 - (position.y - ${RIM_Y.toFixed(4)}) / (1.0 - ${RIM_Y.toFixed(4)}), 0.0, 1.0);
+      vPhi = atan(position.z, position.x);
+      vec4 mv = modelViewMatrix * vec4(p, 1.0);
+      vN = normalize(normalMatrix * normal);
+      vView = normalize(-mv.xyz);
+      gl_Position = projectionMatrix * mv;
+    }
+  `,
+  fragmentShader: /* glsl */`
+    uniform float uPulse; uniform float uPhase;
+    varying vec3 vN; varying vec3 vView; varying float vH; varying float vPhi;
+    void main() {
+      float fres = pow(clamp(1.0 - abs(dot(normalize(vN), normalize(vView))), 0.0, 1.0), 2.2);
+      vec3 cyan = vec3(0.25, 0.95, 1.0);
+      vec3 violet = vec3(0.75, 0.35, 1.0);
+      vec3 col = mix(cyan, violet, smoothstep(0.1, 1.0, vH));
+      // radial canals
+      float canal = pow(0.5 + 0.5 * cos(vPhi * 8.0), 24.0) * smoothstep(0.05, 0.9, vH);
+      // glowing rim band
+      float rim = smoothstep(0.82, 1.0, vH);
+      // pulse wave of light running from crown to rim
+      float wave = pow(0.5 + 0.5 * sin(vH * 9.0 - uPhase * ${PULSES.toFixed(1)} * 1.0), 6.0);
+      float a = 0.06 + fres * 0.55 + canal * 0.35 + rim * 0.55 + wave * 0.12 * (0.4 + uPulse);
+      vec3 c = col * a * (0.85 + 0.5 * uPulse) + vec3(1.0, 0.8, 1.0) * rim * 0.15;
+      gl_FragColor = vec4(c, 1.0);
+    }
+  `,
+});
+const bellGeo = new THREE.SphereGeometry(1, 128, 64, 0, Math.PI * 2, 0, BELL_THETA);
+const bell = new THREE.Mesh(bellGeo, bellMat);
+jelly.add(bell);
+
+// inner glowing core: four horseshoe gonads seen through the bell
+const coreMat = new THREE.ShaderMaterial({
+  uniforms,
+  transparent: true,
+  depthWrite: false,
+  side: THREE.DoubleSide,
+  blending: THREE.AdditiveBlending,
+  vertexShader: /* glsl */`
+    ${bellDeform}
+    varying float vPhi; varying float vH; varying vec3 vN; varying vec3 vView;
+    void main() {
+      vec3 p = deformBell(position, 0.6);
+      vPhi = atan(position.z, position.x);
+      vH = 1.0 - position.y;
+      vec4 mv = modelViewMatrix * vec4(p, 1.0);
+      vN = normalize(normalMatrix * normal);
+      vView = normalize(-mv.xyz);
+      gl_Position = projectionMatrix * mv;
+    }
+  `,
+  fragmentShader: /* glsl */`
+    uniform float uPulse; uniform float uPhase;
+    varying float vPhi; varying float vH; varying vec3 vN; varying vec3 vView;
+    void main() {
+      float lobes = pow(0.5 + 0.5 * cos(vPhi * 4.0), 3.0);
+      float band = smoothstep(0.15, 0.45, vH) * (1.0 - smoothstep(0.55, 0.95, vH));
+      float fres = pow(clamp(1.0 - abs(dot(normalize(vN), normalize(vView))), 0.0, 1.0), 1.5);
+      float glow = lobes * band * (0.6 + 0.4 * sin(uPhase * ${PULSES.toFixed(1)} - 1.2));
+      vec3 c = vec3(1.0, 0.45, 0.85) * glow * 0.9 + vec3(0.4, 0.9, 1.0) * fres * 0.12;
+      gl_FragColor = vec4(c * (0.8 + 0.6 * uPulse), 1.0);
+    }
+  `,
+});
+const core = new THREE.Mesh(new THREE.SphereGeometry(0.55, 64, 32, 0, Math.PI * 2, 0, Math.PI * 0.6), coreMat);
+core.position.y = 0.12;
+jelly.add(core);
+
+// ---- Tentacles and oral arms: straight tubes bent on the GPU ---------------------------------
+function makeStrand({ angle, radiusFactor, length, thickness, amp, freq, waveSpeed, seedOff, color, beads, frill }) {
+  const path = new THREE.LineCurve3(new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, -1, 0));
+  const geo = new THREE.TubeGeometry(path, 120, 1, 6, false);
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      ...uniforms,
+      uAngle: { value: angle },
+      uRadius: { value: radiusFactor },
+      uLen: { value: length },
+      uThick: { value: thickness },
+      uAmp: { value: amp },
+      uFreq: { value: freq },
+      uSpeed: { value: waveSpeed },
+      uSeed: { value: seedOff },
+      uColor: { value: new THREE.Color(color) },
+      uBeads: { value: beads },
+      uFrill: { value: frill },
+    },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: /* glsl */`
+      uniform float uPhase, uPulse, uAngle, uRadius, uLen, uThick, uAmp, uFreq, uSpeed, uSeed, uFrill;
+      varying float vS; varying vec3 vN; varying vec3 vView;
+      void main() {
+        float s = clamp(-position.y, 0.0, 1.0);     // 0 at bell, 1 at tip
+        vS = s;
+        vec3 local = vec3(position.x, 0.0, position.z);
+        float taper = mix(1.0, 0.15, pow(s, 0.8));
+        // frilly oral arms: thickness ripples along length
+        taper *= 1.0 + uFrill * (0.6 + 0.4 * sin(s * 60.0 + uSeed * 3.0));
+        local *= uThick * taper;
+
+        // attach to the (contracting) bell rim
+        float rimSqueeze = 1.0 - uPulse * 0.30;
+        vec3 attach = vec3(cos(uAngle), 0.0, sin(uAngle)) * ${RIM_R.toFixed(4)} * uRadius * rimSqueeze;
+        attach.y = ${RIM_Y.toFixed(4)} * (1.0 + uPulse * 0.14) + 0.02;
+
+        // centre line: hangs down, trails slightly inward, waves increasing toward the tip
+        float y = -s * uLen;
+        vec2 dir = vec2(cos(uAngle), sin(uAngle));
+        float inward = -0.25 * s * uRadius;
+        float w1 = sin(uFreq * s * 6.2831 - uPhase * uSpeed + uSeed);
+        float w2 = sin(uFreq * 0.6 * s * 6.2831 - uPhase * (uSpeed + 1.0) + uSeed * 1.7);
+        float a = uAmp * pow(s, 1.3);
+        // the bell's beat travels down each strand as a delayed flare
+        float kick = sin(uPhase * ${PULSES.toFixed(1)} - s * 5.0 + 0.6) * 0.10 * s;
+        vec3 centre = vec3(0.0, y, 0.0);
+        centre.xz += dir * (inward + kick + a * 0.5 * w2);
+        centre.xz += vec2(-dir.y, dir.x) * a * w1;
+        centre.y += a * 0.25 * w2;
+
+        vec3 p = attach + centre + local;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        vN = normalize(normalMatrix * normal);
+        vView = normalize(-mv.xyz);
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: /* glsl */`
+      uniform float uPhase, uPulse, uSeed, uBeads;
+      uniform vec3 uColor;
+      varying float vS; varying vec3 vN; varying vec3 vView;
+      void main() {
+        float fres = 0.35 + 0.65 * pow(clamp(1.0 - abs(dot(normalize(vN), normalize(vView))), 0.0, 1.0), 1.5);
+        float fade = pow(1.0 - vS, 1.4);
+        // bioluminescent beads of light travelling down the strand
+        float bead = pow(0.5 + 0.5 * sin(vS * 70.0 - uPhase * 6.0 + uSeed * 5.0), 18.0) * uBeads;
+        float sparkle = pow(0.5 + 0.5 * sin(vS * 23.0 + uPhase * 2.0 + uSeed), 10.0) * 0.4;
+        float a = fade * (0.35 * fres + bead * 0.9 + sparkle * 0.3) * (0.85 + 0.4 * uPulse);
+        vec3 c = mix(uColor, vec3(0.85, 1.0, 1.0), bead * 0.6) * a;
+        gl_FragColor = vec4(c, 1.0);
+      }
+    `,
+  });
+  return new THREE.Mesh(geo, mat);
+}
+
+// long marginal tentacles around the rim
+const TENTACLES = 32;
+for (let i = 0; i < TENTACLES; i++) {
+  const angle = (i / TENTACLES) * Math.PI * 2 + rand() * 0.08;
+  const hue = rand();
+  const color = new THREE.Color().setHSL(0.50 + hue * 0.30, 0.9, 0.62);
+  jelly.add(makeStrand({
+    angle,
+    radiusFactor: 0.97,
+    length: 3.2 + rand() * 1.8,
+    thickness: 0.010 + rand() * 0.006,
+    amp: 0.22 + rand() * 0.18,
+    freq: 1.0 + rand() * 0.9,
+    waveSpeed: 1 + Math.floor(rand() * 3),     // integer → seamless loop
+    seedOff: rand() * 6.283,
+    color,
+    beads: rand() < 0.5 ? 1.0 : 0.4,
+    frill: 0.0,
+  }));
+}
+
+// central frilly oral arms
+for (let i = 0; i < 5; i++) {
+  const angle = (i / 5) * Math.PI * 2 + 0.3;
+  jelly.add(makeStrand({
+    angle,
+    radiusFactor: 0.22,
+    length: 2.0 + rand() * 0.7,
+    thickness: 0.045,
+    amp: 0.16,
+    freq: 0.7 + rand() * 0.3,
+    waveSpeed: 1,
+    seedOff: rand() * 6.283,
+    color: new THREE.Color(0.95, 0.45, 0.95),
+    beads: 0.3,
+    frill: 0.7,
+  }));
+}
+
+// soft halo sprite behind the bell
+function glowTexture() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grd.addColorStop(0, 'rgba(255,255,255,1)');
+  grd.addColorStop(0.25, 'rgba(255,255,255,0.45)');
+  grd.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grd;
+  g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+const glowTex = glowTexture();
+const halo = new THREE.Sprite(new THREE.SpriteMaterial({
+  map: glowTex, color: 0x3fb8ff, transparent: true, opacity: 0.22,
+  blending: THREE.AdditiveBlending, depthWrite: false,
+}));
+halo.scale.set(4.2, 4.2, 1);
+halo.position.y = 0.1;
+jelly.add(halo);
+
+// ---- Drifting particles (marine snow + plankton sparks) ---------------------------------------
+const BOX = { x: 9, y: 14, z: 12 };
+function makeParticles(count, sizeMin, sizeMax, bright) {
+  const pos = new Float32Array(count * 3);
+  const extra = new Float32Array(count * 4); // size, speed (int), phase, colour mix
+  for (let i = 0; i < count; i++) {
+    pos[i * 3] = (rand() - 0.5) * BOX.x;
+    pos[i * 3 + 1] = (rand() - 0.5) * BOX.y;
+    pos[i * 3 + 2] = (rand() - 0.5) * BOX.z - 1.5;
+    extra[i * 4] = sizeMin + rand() * (sizeMax - sizeMin);
+    extra[i * 4 + 1] = 1 + Math.floor(rand() * 2);   // 1 or 2 laps per loop
+    extra[i * 4 + 2] = rand() * 6.283;
+    extra[i * 4 + 3] = rand();
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('aExtra', new THREE.BufferAttribute(extra, 4));
+  const mat = new THREE.ShaderMaterial({
+    uniforms: {
+      ...uniforms,
+      uPixel: { value: renderer.getPixelRatio() },
+      uScale: { value: 1 },
+      uBright: { value: bright },
+    },
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    vertexShader: /* glsl */`
+      uniform float uT, uPhase, uPixel, uScale;
+      attribute vec4 aExtra;
+      varying float vTw; varying float vMix; varying float vFade;
+      void main() {
+        vec3 p = position;
+        // the water streams downward past the rising jellyfish; wraps exactly once/twice per loop
+        float H = ${BOX.y.toFixed(1)};
+        p.y = mod(p.y - uT * H * aExtra.y + H * 0.5, H) - H * 0.5;
+        p.x += 0.12 * sin(uPhase + aExtra.z) + 0.05 * sin(uPhase * 3.0 + aExtra.z * 2.0);
+        p.z += 0.10 * cos(uPhase * 2.0 + aExtra.z);
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_Position = projectionMatrix * mv;
+        gl_PointSize = aExtra.x * uPixel * uScale / -mv.z;
+        vTw = 0.55 + 0.45 * sin(uPhase * 4.0 + aExtra.z * 3.0);
+        vMix = aExtra.w;
+        float edge = 1.0 - smoothstep(H * 0.38, H * 0.5, abs(p.y));
+        vFade = edge * smoothstep(0.5, 2.5, -mv.z) * (1.0 - smoothstep(10.0, 18.0, -mv.z));
+      }
+    `,
+    fragmentShader: /* glsl */`
+      uniform float uBright;
+      varying float vTw; varying float vMix; varying float vFade;
+      void main() {
+        float d = length(gl_PointCoord - 0.5);
+        float a = 1.0 - smoothstep(0.0, 0.5, d);
+        a *= a;
+        vec3 c = mix(vec3(0.45, 0.85, 1.0), vec3(0.85, 0.6, 1.0), vMix);
+        gl_FragColor = vec4(c * a * vTw * vFade * uBright, 1.0);
+      }
+    `,
+  });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  return pts;
+}
+const snow = makeParticles(1800, 8, 30, 0.6);
+const bokeh = makeParticles(60, 120, 300, 0.10);
+scene.add(snow, bokeh);
+
+// ---- Post-processing ---------------------------------------------------------------------------
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 1.15, 0.65, 0.04);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+// ---- Layout: framed for 9:16 portrait, still sensible in any window -------------------------
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  const aspect = w / h;
+  camera.aspect = aspect;
+  // keep the jellyfish's full width in view when the window is narrower than 9:16
+  const baseFov = 50;
+  if (aspect < 9 / 16) {
+    const hHalf = Math.tan(THREE.MathUtils.degToRad(baseFov / 2)) * (9 / 16) / aspect;
+    camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(hHalf));
+  } else {
+    camera.fov = baseFov;
+  }
+  camera.updateProjectionMatrix();
+  fitBackground();
+  renderer.setSize(w, h);
+  composer.setSize(w, h);
+  const pxScale = h / 1920 * 6;  // particle size relative to a 1920 px tall frame
+  snow.material.uniforms.uScale.value = pxScale;
+  bokeh.material.uniforms.uScale.value = pxScale;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ---- Animation -------------------------------------------------------------------------------
+// contraction curve for one beat: quick squeeze, slow relaxation
+function beat(x) {
+  const s = (a, b, v) => { const t = Math.min(Math.max((v - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
+  return s(0.0, 0.16, x) * (1 - s(0.16, 0.75, x));
+}
+
+const start = performance.now();
+function frame(now) {
+  const t = (((now - start) / 1000) % LOOP) / LOOP;    // 0..1, wraps seamlessly
+  const phase = t * Math.PI * 2;
+  const beatX = (t * PULSES) % 1;
+  const pulse = beat(beatX);
+
+  uniforms.uT.value = t;
+  uniforms.uPhase.value = phase;
+  uniforms.uPulse.value = pulse;
+
+  // each beat lifts the bell a little; it coasts back so the loop closes
+  const lift = Math.sin((beatX - 0.12) * Math.PI * 2) * 0.07;
+  jelly.position.set(
+    0.28 * Math.sin(phase),
+    1.35 + lift + 0.12 * Math.sin(phase * 2),
+    0.3 * Math.sin(phase + 1.0)
+  );
+  jelly.rotation.set(
+    0.10 * Math.sin(phase + 0.5),
+    0.55 * Math.sin(phase),
+    -0.09 * Math.cos(phase)
+  );
+  halo.material.opacity = 0.18 + pulse * 0.14;
+
+  composer.render();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

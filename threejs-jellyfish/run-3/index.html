@@ -1,0 +1,559 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bioluminescent Jellyfish</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  #stage { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+  canvas { display: block; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="stage"></div>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+// ---- Loop timing --------------------------------------------------------
+// Everything is a periodic function of one phase p in [0, 2π) that wraps every
+// LOOP seconds, using integer frequencies only, so the last frame meets the first.
+const LOOP = 24;          // seconds per seamless loop
+const PULSES = 10;        // bell contractions per loop (2.4 s each)
+const SURGE_PHI = 0.35 * Math.PI * 2;  // thrust peak, just after the contraction
+const SURGE_BETA = 0.75;  // how much faster the water moves past during thrust
+const FIELD_H = 24;       // particle wrap height; the field scrolls exactly once per loop
+
+// Deterministic random so every load looks identical.
+function mulberry32(a) {
+  return () => {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const rand = mulberry32(20261215);
+const rr = (a, b) => a + (b - a) * rand();
+
+// ---- Renderer / scene ----------------------------------------------------
+const stage = document.getElementById('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+stage.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, 9 / 16, 0.1, 100);
+
+const uPhase = { value: 0 };
+const uScale = { value: 1 };
+
+const COMMON = /* glsl */`
+  const float TAU = 6.28318530718;
+  #define PULSES ${PULSES.toFixed(1)}
+  uniform float uPhase;
+  // 0 → 1 quick contraction, then slow relaxation back to 0, once per 2π of s.
+  float contraction(float s) {
+    float q = fract(s / TAU);
+    return q < 0.3 ? smoothstep(0.0, 0.3, q) : 1.0 - smoothstep(0.3, 1.0, q);
+  }
+`;
+
+const additive = {
+  transparent: true,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+};
+
+// ---- Background: deep water gradient --------------------------------------
+{
+  const mat = new THREE.ShaderMaterial({
+    depthWrite: false,
+    depthTest: false,
+    vertexShader: /* glsl */`
+      varying vec2 vUv;
+      void main() { vUv = uv; gl_Position = vec4(position.xy, 0.9999, 1.0); }`,
+    fragmentShader: /* glsl */`
+      varying vec2 vUv;
+      float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+      void main() {
+        float y = vUv.y;
+        vec3 deep = vec3(0.0, 0.0004, 0.0016);
+        vec3 mid  = vec3(0.0006, 0.005, 0.014);
+        vec3 top  = vec3(0.003, 0.024, 0.05);
+        vec3 col = mix(deep, mid, smoothstep(0.0, 0.6, y));
+        col = mix(col, top, smoothstep(0.55, 1.0, y));
+        vec2 g = vec2((vUv.x - 0.42) * 1.4, vUv.y - 1.05);
+        col += vec3(0.008, 0.04, 0.065) * exp(-dot(g, g) * 6.0);
+        float v = length((vUv - 0.5) * vec2(1.0, 0.7));
+        col *= 1.0 - 0.55 * smoothstep(0.3, 0.85, v);
+        col += (hash(gl_FragCoord.xy) - 0.5) * 0.001;
+        gl_FragColor = vec4(max(col, 0.0), 1.0);
+      }`,
+  });
+  const bg = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
+  bg.frustumCulled = false;
+  bg.renderOrder = -10;
+  scene.add(bg);
+}
+
+// ---- Light rays from the surface ----------------------------------------
+{
+  const vs = /* glsl */`
+    varying vec2 vUv;
+    void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+  const fs = /* glsl */`
+    uniform float uPhase, uSeed, uStrength;
+    varying vec2 vUv;
+    void main() {
+      float core = pow(sin(vUv.x * 3.14159265), 3.0);
+      float vert = pow(smoothstep(0.0, 1.0, vUv.y), 1.7);
+      float sh = 0.55 + 0.45 * sin(uPhase * 2.0 + uSeed * 6.2831);
+      sh *= 0.75 + 0.25 * sin(uPhase * 3.0 + vUv.y * 5.0 + uSeed * 3.0);
+      vec3 col = vec3(0.35, 0.75, 1.0) * core * vert * sh * uStrength;
+      gl_FragColor = vec4(col, 1.0);
+    }`;
+  const RAYS = 9;
+  for (let i = 0; i < RAYS; i++) {
+    const mat = new THREE.ShaderMaterial({
+      ...additive,
+      side: THREE.DoubleSide,
+      uniforms: { uPhase, uSeed: { value: rand() }, uStrength: { value: rr(0.025, 0.07) } },
+      vertexShader: vs,
+      fragmentShader: fs,
+    });
+    const ray = new THREE.Mesh(new THREE.PlaneGeometry(rr(0.8, 3.2), 34), mat);
+    const z = rr(-12, -1.5);
+    ray.position.set(-6 + (12 * (i + rand() * 0.6)) / RAYS, 7, z);
+    ray.rotation.z = -0.24 + rr(-0.05, 0.05);
+    scene.add(ray);
+  }
+}
+
+// ---- Drifting particles (marine snow + glowing plankton) -----------------
+{
+  const N = 2200;
+  const pos = new Float32Array(N * 3);
+  const data = new Float32Array(N * 4);
+  const col = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    const z = rr(-14, 7);
+    pos.set([rr(-9, 9), rr(-11, 13), z], i * 3);
+    const plankton = rand() < 0.12;
+    let size = plankton ? rr(0.05, 0.09) : rr(0.03, 0.07);
+    let bright = plankton ? rr(1.0, 2.0) : rr(0.12, 0.35);
+    if (z > 4) { size *= 2.5; bright *= 0.4; }   // out-of-focus foreground
+    data.set([rand(), size, 1 + Math.floor(rand() * 3), bright], i * 4);
+    col.set(plankton ? [0.25, 0.9, 1.0] : [0.55, 0.72, 0.85], i * 3);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('aData', new THREE.BufferAttribute(data, 4));
+  geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+  const mat = new THREE.ShaderMaterial({
+    ...additive,
+    uniforms: { uPhase, uScale },
+    vertexShader: /* glsl */`
+      ${COMMON}
+      #define FIELD_H ${FIELD_H.toFixed(1)}
+      #define SURGE_PHI ${SURGE_PHI.toFixed(6)}
+      #define SURGE_BETA ${SURGE_BETA.toFixed(3)}
+      uniform float uScale;
+      attribute vec4 aData;   // seed, size, integer sway frequency, brightness
+      attribute vec3 aColor;
+      varying vec3 vCol;
+      varying float vA;
+      // Fraction of the field passed so far: 0 → 1 over the loop, faster after each thrust.
+      float scrollF(float p) {
+        return p / TAU + SURGE_BETA * sin(PULSES * p - SURGE_PHI) / (TAU * PULSES);
+      }
+      void main() {
+        vec3 p = position;
+        float seed = aData.x;
+        p.y = mod(p.y - 1.0 + FIELD_H * 0.5 - FIELD_H * scrollF(uPhase), FIELD_H) - FIELD_H * 0.5 + 1.0;
+        p.x += sin(uPhase * aData.z + seed * TAU) * 0.22;
+        p.z += cos(uPhase * aData.z + seed * TAU * 1.3) * 0.22;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_PointSize = max(aData.y * uScale / -mv.z, 1.0);
+        float tw = 0.55 + 0.45 * sin(uPhase * (aData.z + 2.0) * 2.0 + seed * 40.0);
+        float depth = mix(0.3, 1.0, smoothstep(-14.0, 0.0, p.z)) * (1.0 - 0.6 * smoothstep(3.0, 7.0, p.z));
+        float edge = 1.0 - smoothstep(10.0, 12.0, abs(p.y - 1.0));
+        vA = aData.w * tw * depth * edge;
+        vCol = aColor;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */`
+      varying vec3 vCol;
+      varying float vA;
+      void main() {
+        float d = length(gl_PointCoord - 0.5) * 2.0;
+        if (d > 1.0) discard;
+        float a = pow(1.0 - d, 2.0);
+        gl_FragColor = vec4(vCol * vA * a, 1.0);
+      }`,
+  });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  scene.add(pts);
+}
+
+// ---- Jellyfish -----------------------------------------------------------
+const jelly = new THREE.Group();
+jelly.rotation.order = 'XZY';   // spin about its own axis, then tilt in world space
+scene.add(jelly);
+
+// Bell profile: top of dome (r = 0) down to a slightly flared rim at r ≈ 1.45, y ≈ -0.1.
+const bellProfile = [];
+for (let j = 0; j <= 40; j++) {
+  const a = (j / 40) * 1.62;
+  bellProfile.push(new THREE.Vector2(Math.sin(a) * 1.45, Math.cos(a) * 1.0 - 0.05));
+}
+
+function bellMaterial({ colA, colB, colRim, intensity }) {
+  return new THREE.ShaderMaterial({
+    ...additive,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uPhase,
+      uColA: { value: new THREE.Color(...colA) },
+      uColB: { value: new THREE.Color(...colB) },
+      uColRim: { value: new THREE.Color(...colRim) },
+      uIntensity: { value: intensity },
+    },
+    vertexShader: /* glsl */`
+      ${COMMON}
+      varying vec3 vN;
+      varying vec3 vV;
+      varying vec2 vUv;
+      varying float vC;
+      void main() {
+        float s = uPhase * PULSES;
+        float c = contraction(s);
+        float v = uv.y;                  // 0 at the top of the dome, 1 at the rim
+        float w = v * v;
+        float ang = uv.x * TAU;
+        vec3 p = position;
+        float rs = 1.0 - (0.05 + 0.2 * w) * c;            // rim squeezes hardest
+        rs *= 1.0 + 0.025 * sin(ang * 16.0) * pow(v, 6.0); // scalloped margin
+        rs *= 1.0 + 0.02 * sin(v * 9.0 - s) * v;          // ripple running down the bell
+        p.xz *= rs;
+        p.y *= 1.0 + 0.12 * c;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        vN = normalize(normalMatrix * normal);
+        vV = -mv.xyz;
+        vUv = uv;
+        vC = c;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */`
+      uniform vec3 uColA, uColB, uColRim;
+      uniform float uIntensity;
+      varying vec3 vN;
+      varying vec3 vV;
+      varying vec2 vUv;
+      varying float vC;
+      void main() {
+        float f = 1.0 - abs(dot(normalize(vN), normalize(vV)));
+        float fres = pow(f, 2.5);
+        float veins = pow(abs(sin(vUv.x * 3.14159265 * 16.0)), 30.0) * smoothstep(0.15, 1.0, vUv.y);
+        float rim = smoothstep(0.86, 1.0, vUv.y);
+        float crown = exp(-vUv.y * vUv.y * 30.0);
+        vec3 col = uColA * (0.06 + 0.9 * fres) + uColB * veins * 0.35 + uColRim * rim * 0.8 + uColB * crown * 0.25;
+        col *= (0.8 + 0.6 * vC) * uIntensity;
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  });
+}
+
+const bellGeo = new THREE.LatheGeometry(bellProfile, 128);
+jelly.add(new THREE.Mesh(bellGeo, bellMaterial({
+  colA: [0.15, 0.6, 1.0], colB: [0.7, 0.4, 1.0], colRim: [0.5, 0.95, 1.0], intensity: 1.0,
+})));
+const innerBell = new THREE.Mesh(bellGeo, bellMaterial({
+  colA: [0.8, 0.25, 0.9], colB: [1.0, 0.45, 0.8], colRim: [0.9, 0.4, 1.0], intensity: 0.45,
+}));
+innerBell.scale.set(0.7, 0.6, 0.7);
+innerBell.position.y = 0.08;
+jelly.add(innerBell);
+
+// Glowing dots around the rim, with a light chasing around the margin.
+{
+  const N = 96;
+  const ang = new Float32Array(N);
+  for (let i = 0; i < N; i++) ang[i] = (i / N) * Math.PI * 2;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
+  geo.setAttribute('aAngle', new THREE.BufferAttribute(ang, 1));
+  const mat = new THREE.ShaderMaterial({
+    ...additive,
+    uniforms: { uPhase, uScale },
+    vertexShader: /* glsl */`
+      ${COMMON}
+      uniform float uScale;
+      attribute float aAngle;
+      varying float vB;
+      void main() {
+        float s = uPhase * PULSES;
+        float c = contraction(s);
+        float r = 1.45 * (1.0 - 0.25 * c) * (1.0 + 0.025 * sin(aAngle * 16.0)) * (1.0 + 0.02 * sin(9.0 - s));
+        vec3 p = vec3(r * sin(aAngle), -0.1 * (1.0 + 0.12 * c), r * cos(aAngle));
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_PointSize = 0.11 * uScale / -mv.z;
+        vB = (0.35 + 0.65 * pow(0.5 + 0.5 * sin(aAngle * 3.0 - uPhase * 4.0), 6.0)) * (0.8 + 0.5 * c);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */`
+      varying float vB;
+      void main() {
+        float d = length(gl_PointCoord - 0.5) * 2.0;
+        if (d > 1.0) discard;
+        float a = exp(-d * d * 5.0);
+        gl_FragColor = vec4(vec3(0.45, 1.0, 0.95) * vB * a * 1.6, 1.0);
+      }`,
+  });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  jelly.add(pts);
+}
+
+// Soft inner glows: the core and four gonads.
+{
+  const items = [
+    { p: [0, 0.35, 0], s: 3.2, c: [0.55, 0.2, 0.7] },
+    ...[0, 1, 2, 3].map(k => {
+      const a = (k / 4) * Math.PI * 2 + 0.4;
+      return { p: [Math.sin(a) * 0.42, 0.32, Math.cos(a) * 0.42], s: 0.9, c: [1.0, 0.35, 0.75] };
+    }),
+  ];
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(items.flatMap(i => i.p)), 3));
+  geo.setAttribute('aSize', new THREE.BufferAttribute(new Float32Array(items.map(i => i.s)), 1));
+  geo.setAttribute('aColor', new THREE.BufferAttribute(new Float32Array(items.flatMap(i => i.c)), 3));
+  const mat = new THREE.ShaderMaterial({
+    ...additive,
+    uniforms: { uPhase, uScale },
+    vertexShader: /* glsl */`
+      ${COMMON}
+      uniform float uScale;
+      attribute float aSize;
+      attribute vec3 aColor;
+      varying vec3 vCol;
+      void main() {
+        float c = contraction(uPhase * PULSES);
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        gl_PointSize = aSize * uScale / -mv.z;
+        vCol = aColor * (0.7 + 0.6 * c);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */`
+      varying vec3 vCol;
+      void main() {
+        float d = length(gl_PointCoord - 0.5) * 2.0;
+        if (d > 1.0) discard;
+        float a = exp(-d * d * 4.0) * (1.0 - smoothstep(0.7, 1.0, d));
+        gl_FragColor = vec4(vCol * a, 1.0);
+      }`,
+  });
+  const pts = new THREE.Points(geo, mat);
+  pts.frustumCulled = false;
+  jelly.add(pts);
+}
+
+// Tentacles and oral arms: camera-facing ribbons whose shape is computed on the GPU.
+{
+  const SEGS = 120;
+  const ribbons = [];
+  const MARGINAL = 28;
+  for (let i = 0; i < MARGINAL; i++) {
+    ribbons.push({
+      angle: (i / MARGINAL) * Math.PI * 2 + rr(-0.05, 0.05),
+      len: rr(4.0, 6.2), width: rr(0.022, 0.036), seed: rand(), type: 0,
+    });
+  }
+  for (let i = 0; i < 4; i++) {
+    ribbons.push({
+      angle: (i / 4) * Math.PI * 2 + 0.4,
+      len: rr(2.6, 3.3), width: rr(0.1, 0.13), seed: rand(), type: 1,
+    });
+  }
+
+  const vCount = ribbons.length * (SEGS + 1) * 2;
+  const aU = new Float32Array(vCount);
+  const aSide = new Float32Array(vCount);
+  const aParams = new Float32Array(vCount * 4);
+  const aType = new Float32Array(vCount);
+  const index = [];
+  let v = 0;
+  for (const r of ribbons) {
+    const base = v;
+    for (let j = 0; j <= SEGS; j++) {
+      for (const side of [-1, 1]) {
+        aU[v] = j / SEGS;
+        aSide[v] = side;
+        aParams.set([r.angle, r.len, r.width, r.seed], v * 4);
+        aType[v] = r.type;
+        v++;
+      }
+      if (j < SEGS) {
+        const a = base + j * 2;
+        index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+      }
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(vCount * 3), 3));
+  geo.setAttribute('aU', new THREE.BufferAttribute(aU, 1));
+  geo.setAttribute('aSide', new THREE.BufferAttribute(aSide, 1));
+  geo.setAttribute('aParams', new THREE.BufferAttribute(aParams, 4));
+  geo.setAttribute('aType', new THREE.BufferAttribute(aType, 1));
+  geo.setIndex(index);
+
+  const mat = new THREE.ShaderMaterial({
+    ...additive,
+    side: THREE.DoubleSide,
+    uniforms: {
+      uPhase,
+      uColA: { value: new THREE.Color(0.85, 0.3, 1.0) },
+      uColB: { value: new THREE.Color(0.2, 0.8, 1.0) },
+      uColOral: { value: new THREE.Color(1.0, 0.42, 0.8) },
+    },
+    vertexShader: /* glsl */`
+      ${COMMON}
+      attribute float aU;
+      attribute float aSide;
+      attribute vec4 aParams;   // base angle, length, width, seed
+      attribute float aType;    // 0 marginal tentacle, 1 oral arm
+      varying float vU;
+      varying float vSide;
+      varying float vType;
+      varying float vSeed;
+
+      vec3 ribbonPos(float u) {
+        float a = aParams.x;
+        float len = aParams.y;
+        float seed = aParams.w;
+        float s = uPhase * PULSES;
+        float c0 = contraction(s);
+        float cd = contraction(s - u * 2.5);   // the pulse travels down the tentacle
+        vec3 radial = vec3(sin(a), 0.0, cos(a));
+        vec3 tang = vec3(cos(a), 0.0, -sin(a));
+        vec3 p;
+        if (aType < 0.5) {
+          float rim = 1.42 * (1.0 - 0.25 * c0);
+          float r = rim * (1.0 - 0.18 * u) + u * (0.35 - 0.6 * cd) * 0.6;
+          float y = -0.1 - u * len * (1.0 - 0.06 * cd);
+          p = radial * r + vec3(0.0, y, 0.0);
+          float amp = 0.45 * u * u + 0.08 * u;
+          p += tang * sin(u * 4.0 + seed * TAU - uPhase * 3.0) * amp;
+          p += radial * cos(u * 3.0 + seed * 4.0 - uPhase * 2.0) * amp * 0.6;
+        } else {
+          float r = 0.1 + u * 0.3;
+          float y = 0.25 - u * len;
+          p = radial * r + vec3(0.0, y, 0.0);
+          float amp = 0.35 * u;
+          p += tang * sin(u * 3.5 + seed * TAU - uPhase * 2.0) * amp;
+          p += radial * cos(u * 2.5 + seed * 3.0 - uPhase) * amp * 0.7;
+        }
+        p.x += sin(uPhase + seed) * 0.25 * u * u;
+        return p;
+      }
+
+      void main() {
+        vec4 p0 = modelViewMatrix * vec4(ribbonPos(aU), 1.0);
+        vec4 p1 = modelViewMatrix * vec4(ribbonPos(aU + 0.01), 1.0);
+        vec2 dir = p1.xy - p0.xy;
+        dir = length(dir) < 1e-5 ? vec2(0.0, -1.0) : normalize(dir);
+        vec2 nrm = vec2(-dir.y, dir.x);
+        float width = aParams.z * mix(1.0, 0.15, aU);
+        if (aType > 0.5) width *= 0.65 + 0.35 * sin(aU * 45.0 + uPhase * 4.0 + aParams.w * 10.0);
+        p0.xy += nrm * aSide * width;
+        vU = aU;
+        vSide = aSide;
+        vType = aType;
+        vSeed = aParams.w;
+        gl_Position = projectionMatrix * p0;
+      }`,
+    fragmentShader: /* glsl */`
+      uniform float uPhase;
+      uniform vec3 uColA, uColB, uColOral;
+      varying float vU;
+      varying float vSide;
+      varying float vType;
+      varying float vSeed;
+      void main() {
+        float edge = pow(1.0 - abs(vSide), 1.5);
+        float fade = pow(1.0 - vU, 1.2) * smoothstep(0.0, 0.03, vU);
+        vec3 col;
+        if (vType < 0.5) {
+          col = mix(uColA, uColB, smoothstep(0.0, 0.8, vU));
+          float spark = pow(0.5 + 0.5 * sin(vU * 80.0 - uPhase * 6.0 + vSeed * 20.0), 12.0);
+          col = col * 1.1 + vec3(0.6, 0.9, 1.0) * spark * 0.7;
+        } else {
+          float frill = 0.35 + 0.65 * pow(abs(vSide), 2.0);   // brighter frilled edges
+          col = uColOral * (0.55 + 0.45 * sin(vU * 30.0 - uPhase * 3.0)) * frill * 0.8;
+          edge = 1.0 - pow(abs(vSide), 6.0);
+        }
+        gl_FragColor = vec4(col * edge * fade, 1.0);
+      }`,
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.frustumCulled = false;
+  jelly.add(mesh);
+}
+
+// ---- Post-processing ----------------------------------------------------
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(540, 960), 0.9, 0.65, 0.08);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+// ---- Sizing: largest 9:16 rectangle that fits the window -----------------
+function resize() {
+  const w = Math.floor(Math.min(innerWidth, (innerHeight * 9) / 16));
+  const h = Math.floor((w * 16) / 9);
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  renderer.setPixelRatio(dpr);
+  renderer.setSize(w, h);
+  composer.setPixelRatio(dpr);
+  composer.setSize(w, h);
+  uScale.value = (h * dpr) / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
+}
+addEventListener('resize', resize);
+resize();
+
+// ---- Animation loop -----------------------------------------------------
+const t0 = performance.now();
+function frame(now) {
+  const t = ((now - t0) / 1000) % LOOP;
+  const p = (t / LOOP) * Math.PI * 2;
+  const s = p * PULSES;
+  uPhase.value = p;
+
+  // Small lift on every thrust; the steady climb is carried by the water moving past.
+  jelly.position.set(0.25 * Math.sin(p), 1.5 + 0.12 * Math.sin(s - SURGE_PHI), 0);
+  jelly.rotation.set(0.12 + 0.04 * Math.sin(p * 2), p, 0.07 * Math.sin(p + 0.6));
+
+  camera.position.set(0.35 * Math.sin(p + 1.0), 1.3 + 0.15 * Math.sin(p * 2), 14);
+  camera.lookAt(0, 0.4, 0);
+
+  composer.render();
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
