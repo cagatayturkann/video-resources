@@ -1,0 +1,1 @@
+Explain how FastAPI resolves dependencies declared with Depends() for a path operation, from the request to the endpoint call. Name the functions and files involved.

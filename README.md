@@ -5,6 +5,7 @@ prompt'lar, çalışan dosyalar ve kurulum notları. Her video kendi klasöründ
 
 | Video | Ne var | Klasör |
 |---|---|---|
+| Reels (EN) · Graphify claims 70x fewer tokens. I measured it | The test script: 2 FastAPI clones (with and without a Graphify graph), the same question 5 times per side with `claude -p`, and my 10 runs (107K vs 144K tokens on average; no reduction on this question) | [`graphify-measured`](graphify-measured/) |
 | Reels (EN) · One prompt, one Three.js jellyfish | The prompt and all 3 runs (498 / 549 / 559 lines, $1.40–1.89), each one `index.html` ([watch it live](https://cagatayturkann.github.io/video-resources/threejs-jellyfish/)) | [`threejs-jellyfish`](threejs-jellyfish/) |
 | Reels · Videolarımın müziğini de yapay zekâ yapıyor | ACE-Step 1.5 ile kendi bilgisayarında telifsiz müzik: 3 tarzın prompt'u (lo-fi 85, elektronik 120, sinematik 100 BPM), ayarlar ve kurulum | [`ai-music-ace-step`](ai-music-ace-step/) |
 | Reels (EN) · Opus vs Sonnet, same landing page | Same prompt, 5 runs per model: the prompt, all 10 pages, cost and time ([side by side](https://cagatayturkann.github.io/video-resources/opus-vs-sonnet-landing/)) | [`opus-vs-sonnet-landing`](opus-vs-sonnet-landing/) |
